@@ -278,6 +278,12 @@ Click **Tools** in the header (⌘⇧E on Mac):
 
 The AGENTS.md section in the left sidebar uses Pi's own context discovery, including global, parent, and workspace instructions and Pi's fallback filenames. For active Pi sessions, the viewer shows the instructions actually loaded by that session; later edits on disk may differ until it reloads. Inactive sessions show discovery from disk. The context meter is an SDK estimate, not a billing token counter; a saved estimate is marked as such after restart.
 
+## Workspace agent rules
+
+Copy [`AGENTS.md.example`](AGENTS.md.example) to **`AGENTS.md`** in a workspace to apply the standard Chat for Pi workflow. Merge with existing instructions instead of overwriting them. The public example is included in both release packages; private/local `AGENTS.md` files remain excluded. Instructions are discovered for that workspace, not automatically installed globally. Already-loaded agent sessions may need a fresh session to load changed files.
+
+The rules require short, unit-test-sized task-bar steps, revision-safe plan updates, verified completion, and continued work on the approved task without unnecessary continuation questions. Enable **Settings → Show task plan bar** if you want its progress visible. For growing investigations, the agent suggests a bounded session split and prepares a handoff with the next prompt. It may send that prompt only through an available, authorized session/queue tool; **the current app has no agent tool for creating and auto-submitting a new conversation**. The file does not add that capability, bypass approvals, authorize paid testing, or start background sessions. Without such a tool, the agent must say the prompt was not sent and continue useful work in the current session while context permits.
+
 ## Settings and sounds
 
 Open the Settings icon or press ⌘,. **Enable prompt queues** defaults to on and is saved server-side for this installation, across chats, browser tabs, and restarts. Turning it off blocks new enqueues and queue resumes in the backend, hides queue controls, and pauses existing pending prompts without deleting them or stopping the current response. While off, you can draft during a run but must wait for the response to finish before sending; idle prompts send directly even if older saved prompts remain paused. Turning queues back on does not automatically execute saved work: open each queue and select **Resume queue** explicitly. Policy changes are broadcast to other tabs with revision checks so older updates cannot override newer policy.

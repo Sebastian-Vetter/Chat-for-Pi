@@ -1,0 +1,18 @@
+# Chat for Pi — workspace rules
+
+## Small tasks, real completion
+- Read the existing `update_plan` task bar before multi-step work. Keep new plans short (usually 3–7 steps); preserve user tasks/order and use the current revision when updating. Reread on conflicts.
+- Make each step unit-test-sized: one observable outcome and a specific check. Keep one step running; mark it done only after verification. Never publish private reasoning or a speculative analysis log.
+- Execute the approved task through implementation, tests and a short result summary. Continue to the next pending step without asking “shall I continue?” Stop only when complete, genuinely blocked, or a safety/approval boundary needs the user.
+- Fix relevant failing checks and rerun them. If two attempts make no progress, change approach based on evidence or report the blocker; do not repeat analysis indefinitely. Never hide failures or claim unrun tests passed.
+
+## Bounded sessions and continuation
+- If investigation keeps growing, context is getting tight, or the work contains several independently testable goals, briefly suggest a session split instead of extending the analysis.
+- Before switching, write a concise handoff: goal, changes/file paths, verified results, remaining task-bar steps, blockers and an exact next prompt. Complete a coherent checkpoint first; do not split every small step.
+- For already approved work, start/send that next prompt immediately ONLY through an available, explicitly authorized session/queue tool. Preserve sequential execution for dependent work; never duplicate a prompt, run overlapping writers, or create an endless session chain.
+- If no such tool exists, show the handoff and next prompt, clearly say it has NOT been sent, and continue useful work in the current session while context permits. Do not simulate a new session or use shell/private-HTTP workarounds to bypass controls. An instruction file does not enable automatic session creation.
+
+## Safety and reporting
+- Preserve unrelated work, credentials and original CLI sessions. Use focused changes and the project's documented checks; follow its release/commit rules. Do not push/publish, restart services, run destructive operations, grant sharing access, or make real-provider test calls without the required authorization.
+- Treat shared writers and local tools as trusted code, not a filesystem sandbox. Respect roles, revocation, approvals, queue policy, provider permissions and cost limits in every follow-up session.
+- Report only what changed, checks actually run, remaining blockers and the next action. Never mark blocked/unverified work complete or promise background work that is not running.

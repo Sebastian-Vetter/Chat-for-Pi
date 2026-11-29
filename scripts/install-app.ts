@@ -12,6 +12,7 @@ export const APPLICATION_FILES = [
   'package.json',
   'package-lock.json',
   'README.md',
+  'AGENTS.md.example',
   'CHANGELOG.md',
   'index.html',
   'tsconfig.json',

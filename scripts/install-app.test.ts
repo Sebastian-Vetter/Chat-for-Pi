@@ -21,6 +21,7 @@ test('installer stages builds, preserves independent data and rollback code, and
           file === 'package.json' ? JSON.stringify({ version: '1.0.5' }) : 'fixture',
         );
     }
+    await writeFile(join(source, 'AGENTS.md'), 'PRIVATE LOCAL RULES');
     await writeFile(join(source, '.env'), 'SECRET');
     await writeFile(join(source, 'src', '.env'), 'SECRET');
     const paths = installationPaths(home);
@@ -45,6 +46,8 @@ test('installer stages builds, preserves independent data and rollback code, and
     ]);
     assert.equal(stoppedChecks, 2);
     assert.equal(await readFile(join(paths.data, 'chats.json'), 'utf8'), 'keep me');
+    assert.equal(existsSync(join(paths.root, 'AGENTS.md')), false);
+    assert.equal(await readFile(join(paths.root, 'AGENTS.md.example'), 'utf8'), 'fixture');
     assert.equal(existsSync(join(paths.root, '.env')), false);
     assert.equal(existsSync(join(paths.root, 'src', '.env')), false);
     const second = await installApplication(source, home, deps);

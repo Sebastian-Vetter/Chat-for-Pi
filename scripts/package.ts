@@ -46,10 +46,10 @@ async function preparePackage() {
     engines: pkg.engines,
     pi: { extensions: ['./extensions/distribution.mjs'], changelogPath: './CHANGELOG.md' },
     peerDependencies: pkg.peerDependencies,
-    files: ['extensions', 'app', 'README.md', 'CHANGELOG.md'],
+    files: ['extensions', 'app', 'README.md', 'CHANGELOG.md', 'AGENTS.md.example'],
   };
   await writeFile(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');
-  for (const file of ['README.md', 'CHANGELOG.md']) {
+  for (const file of ['README.md', 'CHANGELOG.md', 'AGENTS.md.example']) {
     await cp(join(root, file), join(directory, file));
   }
 }

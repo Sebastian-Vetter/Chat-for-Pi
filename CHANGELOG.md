@@ -4,6 +4,13 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.2.8] - 2026-11-29
+
+### Added
+
+- Ship an opt-in `AGENTS.md.example` workspace template: short, unit-test-sized task-bar steps, revision-safe updates, autonomous completion of approved work, bounded investigation, verified outcomes and concise handoffs. Document that automatic new-session creation/submission needs an available authorized tool and is not enabled by instructions alone.
+- Include the public example in standalone/extension packages and managed installations while keeping private local `AGENTS.md` excluded. Tests verify opt-in instruction discovery, installation of the example and exclusion of local rules.
+
 ## [1.2.7] - 2026-11-27
 
 ### Fixed
