@@ -13,6 +13,8 @@ export const APPLICATION_FILES = [
   'package-lock.json',
   'README.md',
   'AGENTS.md.example',
+  '.dockerignore',
+  'deploy',
   'CHANGELOG.md',
   'index.html',
   'tsconfig.json',

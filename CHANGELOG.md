@@ -4,6 +4,22 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-29
+
+### Added
+
+- Optional owner-only server endpoint: host Pi, project files and conversations on a dedicated server and load them through an authenticated web application. Settings shows installation status, explicit confirmed enable/disable, sign-in and remote sign-out. The existing local API and LAN sharing remain separate and loopback/private-network restricted.
+- `npm run endpoint:install -- --domain chat.example.com` prepares private configuration and a random installation token outside Git without starting/restarting anything. Ship Docker/Compose/Caddy deployment files, persistent data/project/credential volumes, an unprivileged read-only application image, and native reverse-proxy/backup/rotation instructions. This is server hosting, not laptop replication or a LAN relay.
+
+### Security
+
+- Require HTTPS except loopback tests, exact public Host/Origin, owner token sign-in, constant-time token checks, Secure/HttpOnly/SameSite cookie sessions, expiry and streaming sign-out. Fixed loopback proxy authority preserves original API checks and strips client credentials/forwarded headers. Bound request bodies, connections, sessions and per-client failed sign-ins; add CSP/frame/MIME/referrer protections and reject upgrades/CONNECT.
+- Disabling persists across restarts and invalidates sessions/streams without stopping accepted model work. Installation tokens grant full owner/tool access, never participant roles; documentation explicitly requires a trusted dedicated server/account and keeps private local files out of the Docker build context.
+
+### Tests
+
+- Add real HTTP authentication/CSRF/header-isolation/expiry/stream/disable tests, private installer/token preservation coverage, and desktop/mobile production-frontend sign-in/server-data/sign-out plus confirmed activation/error tests. E2E now builds production assets first so the hardened gateway is tested against the shipped frontend, not development inline scripts. No real-provider calls; target-server Docker/DNS/ACME deployment remains an operator verification step.
+
 ## [1.2.9] - 2026-11-29
 
 ### Changed

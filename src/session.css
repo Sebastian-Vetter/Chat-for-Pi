@@ -109,8 +109,19 @@
   overflow: auto;
   scrollbar-width: thin;
 }
-.settings-dialog > p {
+.settings-dialog > p,
+.server-endpoint-settings > p {
   font-size: 11px;
+}
+.server-endpoint-settings {
+  border-bottom: 1px solid #ffffff0a;
+  padding-bottom: 12px;
+}
+.server-endpoint-settings > p {
+  overflow-wrap: anywhere;
+}
+.server-endpoint-settings a {
+  color: #b5d7a5;
 }
 .setting-row {
   display: flex;

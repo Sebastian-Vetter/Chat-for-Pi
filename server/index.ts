@@ -14,12 +14,18 @@ import { editPlan, PlanEditError } from './plans.js';
 import { SharedService } from './shared.js';
 import { SharedNetwork } from './shared-network.js';
 import { sharedRoutes } from './shared-routes.js';
+import { EndpointGateway, endpointConfig } from './endpoint.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
 const dataDir = resolve(process.env.CHAT_DATA_DIR ?? '.data');
 const store = new ChatStore(dataDir);
 const agents = new AgentService(store);
+const endpoint = new EndpointGateway({
+  config: endpointConfig(),
+  upstream: `http://127.0.0.1:${port}`,
+  stateFile: join(dataDir, 'endpoint-settings.json'),
+});
 const shared = new SharedService(store, agents);
 const sharedNetwork = new SharedNetwork(shared);
 const pipelines = new PipelineService(
@@ -90,6 +96,27 @@ app.get('/api/config', async (_req, res) => {
     models,
     usageProviders: USAGE_PROVIDERS.filter((provider) => runtime.isUsingOAuth(provider)),
   });
+});
+app.get('/api/endpoint', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ...endpoint.status(), viaEndpoint: req.headers['x-pi-chat-endpoint'] === '1' });
+});
+app.patch('/api/endpoint', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (typeof req.body?.enabled !== 'boolean' || Object.keys(req.body).length !== 1) {
+    res.status(400).json({ error: 'Send enabled as a boolean on its own' });
+    return;
+  }
+  try {
+    res.json({
+      ...(await endpoint.setEnabled(req.body.enabled)),
+      viaEndpoint: req.headers['x-pi-chat-endpoint'] === '1',
+    });
+  } catch (error) {
+    res
+      .status(400)
+      .json({ error: error instanceof Error ? error.message : 'Endpoint configuration failed' });
+  }
 });
 app.get('/api/settings', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -432,15 +459,27 @@ app.use(
     res.status(500).json({ error: error.message || 'Unexpected server error' });
   },
 );
-const server = app.listen(port, '127.0.0.1', () =>
-  console.log(`Pi Chat API: http://127.0.0.1:${port}`),
-);
+const server = app.listen(port, '127.0.0.1', () => {
+  console.log(`Pi Chat API: http://127.0.0.1:${port}`);
+  void endpoint
+    .start()
+    .catch(() =>
+      console.error(
+        'Server endpoint could not start; check endpoint configuration and port availability. Local API remains loopback-only.',
+      ),
+    );
+});
 let closing = false;
 async function shutdown() {
   if (closing) return;
   closing = true;
   server.close();
-  await Promise.all([sharedNetwork.stop(), agents.shutdown(), pipelines.shutdown()]);
+  await Promise.all([
+    endpoint.stop(),
+    sharedNetwork.stop(),
+    agents.shutdown(),
+    pipelines.shutdown(),
+  ]);
   server.closeAllConnections();
   process.exit(0);
 }

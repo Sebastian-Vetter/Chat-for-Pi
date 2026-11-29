@@ -13,7 +13,7 @@ test('installer stages builds, preserves independent data and rollback code, and
   try {
     await mkdir(source);
     for (const file of APPLICATION_FILES) {
-      if (['src', 'server', 'scripts', 'extensions'].includes(file))
+      if (['src', 'server', 'scripts', 'extensions', 'deploy'].includes(file))
         await mkdir(join(source, file));
       else
         await writeFile(

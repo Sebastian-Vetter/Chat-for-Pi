@@ -278,6 +278,21 @@ Click **Tools** in the header (⌘⇧E on Mac):
 
 The AGENTS.md section in the left sidebar uses Pi's own context discovery, including global, parent, and workspace instructions and Pi's fallback filenames. For active Pi sessions, the viewer shows the instructions actually loaded by that session; later edits on disk may differ until it reloads. Inactive sessions show discovery from disk. The context meter is an SDK estimate, not a billing token counter; a saved estimate is marked as such after restart.
 
+## Optional server endpoint
+
+Pi, projects and history can run on a dedicated server behind an authenticated HTTPS owner endpoint. This is an opt-in deployment, **not a relay/sync for laptop data** and not an Internet exposure of the LAN gateway. The installation token grants full owner access, not Reader/Writer permission.
+
+```sh
+# On the target server, in this repository (Docker Engine + Compose v2 required):
+npm ci --include=dev
+npm run endpoint:install -- --domain chat.example.com
+# Follow the printed command to start the separate deployment explicitly.
+```
+
+Preparation creates private token/config files outside Git and never starts or restarts services. Caddy handles HTTPS; only 80/443 are published. The app/gateway remain loopback-only inside their container namespace. Data, projects and Pi credentials use persistent named volumes. In **Settings → Server endpoint**, enable/disable access and open the sign-in page. Disabling signs out endpoint browsers and closes streams without stopping accepted work; the setting persists across restarts. Normal local installations remain off/unconfigured.
+
+See **[deploy/README.md](deploy/README.md)** for installation, DNS/firewall requirements, provider credentials, activation recovery, native reverse proxy configuration, updates, token rotation and backups. Never share the installation token with participants or expose private API/development ports. Docker/ACME setup must be checked on your actual server; automated tests exercise the gateway and browser flows without paid provider calls.
+
 ## Workspace agent rules
 
 Copy [`AGENTS.md.example`](AGENTS.md.example) to **`AGENTS.md`** in a workspace to apply the standard Chat for Pi workflow. Merge with existing instructions instead of overwriting them. The public example is included in both release packages; private/local `AGENTS.md` files remain excluded. Instructions are discovered for that workspace, not automatically installed globally. Already-loaded agent sessions may need a fresh session to load changed files.
