@@ -617,6 +617,7 @@ export default function App() {
               networkControl={
                 <NetworkRing
                   identity={sharing.listing.owner}
+                  projects={sharing.listing.owned}
                   requests={accessRequests}
                   changed={refreshShared}
                   joined={selectRemote}
@@ -660,6 +661,7 @@ export default function App() {
               </button>
               <NetworkRing
                 identity={sharing.listing.owner}
+                projects={sharing.listing.owned}
                 requests={accessRequests}
                 changed={refreshShared}
                 joined={selectRemote}

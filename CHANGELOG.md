@@ -4,6 +4,21 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.2.9] - 2026-11-29
+
+### Changed
+
+- Redesign the Local network popup with a quiet topology tree: this device, owned projects, discovered hosts and their shared-project branches. Separate LAN connection controls from access decisions; show pending/approved states, empty hosts, paused networking and host-update requirements clearly. Invitations and identity editing move into expandable secondary sections while invitation deep links still open their form directly.
+- Add responsive tree connectors, restrained status badges, bounded long names and mobile controls with native keyboard-accessible lists/buttons. Discovery stays explicitly unverified and opt-in, not a network scan or an authenticated-connection map.
+
+### Fixed
+
+- Display the actual active LAN interface instead of defaulting to the first interface. Avoid showing a missing-interface warning before network state loads, and clear recovered network-loading errors without hiding operation errors.
+
+### Tests
+
+- Desktop/mobile topology coverage verifies device/project grouping, empty hosts, update-required and pending/approved states, actual interface selection, offline/no-interface controls, explicit enable only, keyboard invitation expansion, deep-link behavior, short viewports and horizontal bounds. Existing access-request and owner-decision regressions remain covered.
+
 ## [1.2.8] - 2026-11-29
 
 ### Added

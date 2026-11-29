@@ -3,6 +3,7 @@ import { ArrowUp, Circle, Copy, Plus, RefreshCw, Trash2, Users, X } from 'lucide
 import { api, type Chat, type Message } from './api';
 import SharedFiles, { sharedRequest } from './SharedFiles';
 import MessageView from './MessageView';
+import NetworkTopology, { type NetworkPeer, type LocalProject } from './NetworkTopology';
 import { useConversationScroll } from './useConversationScroll';
 import { TypingIndicator, useSharedTyping, type TypingPerson } from './SharedTyping';
 import {
@@ -38,13 +39,7 @@ interface Network {
   address: string;
   port: number;
   addresses: { name: string; address: string }[];
-  peers: {
-    id: string;
-    name: string;
-    address: string;
-    canRequest?: boolean;
-    sessions: { id: string; title: string }[];
-  }[];
+  peers: NetworkPeer[];
   requests?: OutgoingAccessRequest[];
 }
 const emptyListing: SharedListing = {
@@ -93,10 +88,12 @@ function Modal({
   title,
   children,
   close,
+  className = '',
 }: {
   title: string;
   children: React.ReactNode;
   close?: () => void;
+  className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -105,7 +102,7 @@ function Modal({
   return (
     <dialog
       ref={dialog}
-      className="workspace-dialog shared-dialog"
+      className={`workspace-dialog shared-dialog ${className}`}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
@@ -173,14 +170,17 @@ export function NetworkRing({
   changed,
   joined,
   requests = [],
+  projects = [],
 }: {
   identity: Identity;
   changed: () => void;
   joined: (id: string) => void;
   requests?: OwnerAccessRequest[];
+  projects?: LocalProject[];
 }) {
   const [open, setOpen] = useState(false);
   const [network, setNetwork] = useState<Network>();
+  const [loadError, setLoadError] = useState('');
   const [link, setLink] = useState('');
   const [address, setAddress] = useState('');
   const [name, setName] = useState(identity.name);
@@ -214,10 +214,13 @@ export function NetworkRing({
               changed();
             }
           setNetwork(next);
-          setAddress((current) => current || next.addresses[0]?.address || '');
+          setAddress((current) =>
+            next.enabled ? next.address : current || next.addresses[0]?.address || '',
+          );
+          setLoadError('');
         }
       } catch (error) {
-        if (!cancelled) setError(String(error));
+        if (!cancelled) setLoadError(String(error));
       } finally {
         loading = false;
       }
@@ -266,100 +269,83 @@ export function NetworkRing({
         )}
       </button>
       {open && (
-        <Modal title="Local network" close={() => setOpen(false)}>
-          <p>
-            Sharing is opt-in and LAN-only. Enabling it announces your name and enabled session
-            titles on this LAN. Request access from the owner or use an invitation. Discovery alone
-            does not grant access; names are unverified. The private application stays local.
+        <Modal title="Local network" className="network-dialog" close={() => setOpen(false)}>
+          <p className="network-intro">
+            Your devices. Your projects. A private connection on the same LAN.
           </p>
-          <div className="shared-actions">
-            <select
-              aria-label="LAN interface"
-              value={address}
-              disabled={network?.enabled || working}
-              onChange={(event) => setAddress(event.target.value)}
-            >
-              {network?.addresses.map((item) => (
-                <option value={item.address} key={item.address}>
-                  {item.name} · {item.address}
-                </option>
-              ))}
-            </select>
-            <button
-              className="secondary-button"
-              disabled={!network || working || (!network.enabled && !address)}
-              onClick={() =>
-                void perform(async () => {
-                  setNetwork(
-                    await api<Network>('/shared/network', {
-                      method: 'POST',
-                      body: JSON.stringify({ enabled: !network?.enabled, address }),
-                    }),
-                  );
-                })
-              }
-            >
-              {network?.enabled ? 'Disable LAN sharing' : 'Enable LAN sharing'}
-            </button>
-          </div>
-          {!network?.addresses.length && <p>No private LAN IPv4 interface available.</p>}
-          <AccessRequests requests={requests} changed={changed} />
-          <h3>Available shared sessions</h3>
-          <div className="network-peers">
-            {network?.peers.some((peer) => peer.sessions.length) ? (
-              network.peers.flatMap((peer) =>
-                peer.sessions.map((session) => (
-                  <div key={`${peer.id}:${session.id}`}>
-                    <Users size={14} />
-                    <span>
-                      {session.title}
-                      <small>
-                        {peer.name} · unverified discovery
-                        {!peer.canRequest ? ' · Invitation required' : ''}
-                      </small>
-                    </span>
-                    <button
-                      className="secondary-button"
-                      disabled={
-                        working ||
-                        !peer.canRequest ||
-                        network.requests?.some(
-                          (request) =>
-                            request.ownerId === peer.id &&
-                            request.sessionId === session.id &&
-                            request.state === 'pending',
-                        )
-                      }
-                      onClick={() =>
-                        void perform(async () => {
-                          const next = await api<Network>('/shared/network/access', {
-                            method: 'POST',
-                            body: JSON.stringify({ ownerId: peer.id, sessionId: session.id }),
-                          });
-                          setNetwork(next);
-                          changed();
-                        })
-                      }
-                    >
-                      {network.requests?.some(
-                        (request) =>
-                          request.ownerId === peer.id &&
-                          request.sessionId === session.id &&
-                          request.state === 'pending',
-                      )
-                        ? 'Request sent'
-                        : 'Request access'}
-                    </button>
-                  </div>
-                )),
-              )
-            ) : (
-              <p>
-                No sessions discovered. Enable LAN sharing on both installations, or paste an
-                invitation directly. Multicast may be blocked by your network.
-              </p>
+          <section className="network-connection" aria-label="LAN connection">
+            <div className="network-section-heading">
+              <div>
+                <h3>Connection</h3>
+                <p>Announce this installation and discover nearby hosts.</p>
+              </div>
+              <span className={`network-state ${network?.enabled ? 'is-online' : ''}`}>
+                {!network ? 'Connecting…' : network.enabled ? 'LAN enabled' : 'LAN disabled'}
+              </span>
+            </div>
+            <div className="shared-actions">
+              <select
+                aria-label="LAN interface"
+                value={address}
+                disabled={network?.enabled || working}
+                onChange={(event) => setAddress(event.target.value)}
+              >
+                {network?.addresses.map((item) => (
+                  <option value={item.address} key={item.address}>
+                    {item.name} · {item.address}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="secondary-button"
+                disabled={!network || working || (!network.enabled && !address)}
+                onClick={() =>
+                  void perform(async () => {
+                    setNetwork(
+                      await api<Network>('/shared/network', {
+                        method: 'POST',
+                        body: JSON.stringify({ enabled: !network?.enabled, address }),
+                      }),
+                    );
+                  })
+                }
+              >
+                {network?.enabled ? 'Disable LAN sharing' : 'Enable LAN sharing'}
+              </button>
+            </div>
+            {!!network && !network.addresses.length && (
+              <p>No private LAN IPv4 interface available. Connect to your local network first.</p>
             )}
-          </div>
+            <p className="network-privacy">
+              Enabling announces your display name and shared project titles. The private
+              application stays local.
+            </p>
+          </section>
+          <AccessRequests requests={requests} changed={changed} />
+          <NetworkTopology
+            name={identity.name}
+            address={network?.address || address}
+            enabled={!!network?.enabled}
+            projects={projects}
+            peers={network?.peers ?? []}
+            requests={network?.requests ?? []}
+            working={working}
+            request={(ownerId, sessionId) =>
+              void perform(async () => {
+                const next = await api<Network>('/shared/network/access', {
+                  method: 'POST',
+                  body: JSON.stringify({ ownerId, sessionId }),
+                });
+                setNetwork(next);
+                changed();
+              })
+            }
+            open={(id) => {
+              changed();
+              joined(id);
+              setOpen(false);
+            }}
+          />
           {!!network?.requests?.length && (
             <section
               className="shared-outgoing-requests"
@@ -399,42 +385,49 @@ export function NetworkRing({
               ))}
             </section>
           )}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void perform(async () => {
-                const result = await api<{ id: string }>('/shared/join', {
-                  method: 'POST',
-                  body: JSON.stringify({ link }),
+          <details className="network-extra" open={!!link}>
+            <summary>
+              Join with an invitation <span>Alternative to requesting access</span>
+            </summary>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void perform(async () => {
+                  const result = await api<{ id: string }>('/shared/join', {
+                    method: 'POST',
+                    body: JSON.stringify({ link }),
+                  });
+                  setLink('');
+                  changed();
+                  joined(result.id);
+                  setOpen(false);
                 });
-                setLink('');
-                changed();
-                joined(result.id);
-                setOpen(false);
-              });
-            }}
-          >
-            <label>
-              Invitation link
-              <input
-                aria-label="Shared invitation link"
-                value={link}
-                onChange={(event) => setLink(event.target.value)}
-                required
-                autoComplete="off"
-              />
-            </label>
-            <p>
-              Joining trusts the certificate pinned in this invitation. Confirm the owner and obtain
-              the link through a trusted channel. Writers can run local tools on the owner's
-              machine.
-            </p>
-            <button className="secondary-button" disabled={working || !link}>
-              Join shared session
-            </button>
-          </form>
-          <details>
-            <summary>Your identity</summary>
+              }}
+            >
+              <label>
+                Invitation link
+                <input
+                  aria-label="Shared invitation link"
+                  value={link}
+                  onChange={(event) => setLink(event.target.value)}
+                  required
+                  autoComplete="off"
+                />
+              </label>
+              <p>
+                Joining trusts the certificate pinned in this invitation. Confirm the owner and
+                obtain the link through a trusted channel. Writers can run local tools on the
+                owner's machine.
+              </p>
+              <button className="secondary-button" disabled={working || !link}>
+                Join shared session
+              </button>
+            </form>
+          </details>
+          <details className="network-extra">
+            <summary>
+              Your identity <span>Display name and installation ID</span>
+            </summary>
             <small className="shared-id">{identity.id}</small>
             <form
               onSubmit={(event) => {
@@ -460,9 +453,9 @@ export function NetworkRing({
               </button>
             </form>
           </details>
-          {error && (
+          {(error || loadError) && (
             <p className="shared-error" role="alert">
-              {error}
+              {error || loadError}
             </p>
           )}
         </Modal>
