@@ -58,6 +58,19 @@ try {
   });
   assert.equal(registered, 'chat-server');
   const app = join(temp, 'app');
+  for (const path of [
+    'deploy/Dockerfile',
+    'deploy/compose.yaml',
+    'deploy/Caddyfile',
+    'deploy/README.md',
+    '.dockerignore',
+    'scripts/endpoint-install.ts',
+  ])
+    assert.ok(
+      (await readFile(join(app, path), 'utf8')).length > 0,
+      `Missing endpoint distribution file: ${path}`,
+    );
+  assert.match(await readFile(join(app, '.dockerignore'), 'utf8'), /^\*/);
   await checked(npmCommand, ['ci', '--include=dev'], app);
   // Verify the shipped source, not this checkout's node_modules or formatter settings.
   await checked(npmCommand, ['run', 'check'], app);

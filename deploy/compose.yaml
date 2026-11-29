@@ -1,0 +1,59 @@
+services:
+  pi-chat:
+    build:
+      context: ${PI_CHAT_SOURCE:?Run npm run endpoint:install first}
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=1777
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PORT: "3001"
+      CHAT_DATA_DIR: /data
+      CHAT_WORKSPACE: /workspaces
+      CHAT_ENDPOINT_ORIGIN: https://${PI_CHAT_ENDPOINT_DOMAIN:?Set the public domain}
+      CHAT_ENDPOINT_PORT: "3040"
+      CHAT_ENDPOINT_TOKEN: ${PI_CHAT_INSTALLATION_TOKEN:?Run endpoint:install to generate a token}
+      CHAT_ENDPOINT_ENABLED: "1"
+      XDG_CACHE_HOME: /tmp/cache
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - chat_data:/data
+      - projects:/workspaces
+      - pi_credentials:/home/node/.pi/agent
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: service:pi-chat
+    depends_on:
+      pi-chat:
+        condition: service_healthy
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PI_CHAT_ENDPOINT_DOMAIN: ${PI_CHAT_ENDPOINT_DOMAIN}
+    volumes:
+      - ${PI_CHAT_CADDYFILE:?Run endpoint:install}:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  chat_data:
+  projects:
+  pi_credentials:
+  caddy_data:
+  caddy_config:

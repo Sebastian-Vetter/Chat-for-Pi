@@ -1,0 +1,306 @@
+.shared-dialog.network-dialog {
+  width: min(760px, calc(100vw - 28px));
+  max-width: 760px;
+  padding: 24px;
+}
+.network-dialog .network-intro {
+  margin: 4px 0 22px;
+  color: #95a58d;
+}
+.network-connection {
+  border: 1px solid #ffffff0e;
+  border-radius: 10px;
+  padding: 16px;
+  background: #ffffff02;
+}
+.network-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.network-dialog .network-section-heading h3 {
+  margin: 0;
+  color: #d0ddc8;
+}
+.network-dialog .network-section-heading p {
+  margin: 5px 0 0;
+  font-size: 11px;
+}
+.network-state {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 20px;
+  background: #ffffff05;
+  color: #94a08d;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.network-state::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #75806e;
+}
+.network-state.is-online {
+  color: #b9d1a9;
+  background: #a8cc8a0c;
+}
+.network-state.is-online::before {
+  background: #abc78f;
+}
+.network-connection .shared-actions select {
+  flex: 1;
+  max-width: 100%;
+}
+.network-dialog .network-privacy {
+  font-size: 10px;
+  margin: 12px 0 0;
+  color: #7e8b77;
+}
+.network-topology {
+  margin: 24px 0 18px;
+}
+.network-self {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #b5d7a526;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #b5d7a509, #b5d7a502);
+}
+.network-node-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  color: #b7cdab;
+  border: 1px solid #b5d7a526;
+  border-radius: 10px;
+  background: #b5d7a508;
+}
+.network-node-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.network-node-copy > small {
+  font-size: 9px;
+  letter-spacing: 0.09em;
+  color: #84947b;
+}
+.network-node-copy > strong {
+  font-size: 12px;
+  font-weight: 500;
+  color: #d1ddca;
+}
+.network-node-copy > span {
+  font-size: 10px;
+  color: #86947e;
+  line-height: 1.5;
+}
+.network-branches {
+  padding-left: 22px;
+}
+.network-branch {
+  position: relative;
+  padding: 20px 0 0 22px;
+  border-left: 1px solid #b5d7a526;
+}
+.network-branch::before {
+  content: '';
+  position: absolute;
+  top: 30px;
+  left: 0;
+  width: 13px;
+  border-top: 1px solid #b5d7a526;
+}
+.network-dialog .network-branch > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a8b79d;
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.network-branch > h3 > span {
+  margin-left: auto;
+  color: #788871;
+  font-size: 10px;
+}
+.network-topology ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.network-local-projects {
+  display: grid;
+  gap: 8px;
+}
+.network-local-projects li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #afbea4;
+}
+.network-local-projects li > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.network-local-projects small {
+  flex-shrink: 0;
+  color: #7f8f77;
+  font-size: 10px;
+}
+.network-host {
+  padding: 14px;
+  border: 1px solid #ffffff0c;
+  border-radius: 9px;
+  background: #ffffff02;
+}
+.network-host + .network-host {
+  margin-top: 10px;
+}
+.network-host-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #9ab18c;
+}
+.network-count {
+  color: #829079;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.network-topology .network-projects {
+  margin: 12px 0 0 7px;
+}
+.network-project {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 0 4px 17px;
+  border-left: 1px solid #b5d7a526;
+}
+.network-project::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 10px;
+  border-top: 1px solid #b5d7a526;
+}
+.network-project > svg {
+  color: #7e9471;
+  flex-shrink: 0;
+}
+.network-project .secondary-button {
+  font-size: 10px;
+  padding: 6px 9px;
+  flex-shrink: 0;
+}
+.network-dialog .network-empty {
+  font-size: 11px;
+  margin: 8px 0 0;
+  color: #7e8d76;
+}
+.network-dialog .network-trust-note {
+  margin: 18px 0 0;
+  font-size: 10px;
+  color: #7e8b76;
+}
+.network-extra {
+  border-top: 1px solid #ffffff0c;
+  padding: 14px 0;
+}
+.network-extra > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #bdcdb2;
+  line-height: 1.7;
+}
+.network-extra > summary > span {
+  color: #7f8d77;
+  font-size: 10px;
+  margin-left: 9px;
+}
+.network-dialog .shared-outgoing-requests {
+  margin-bottom: 18px;
+}
+@media (max-width: 520px) {
+  .shared-dialog.network-dialog {
+    padding: 18px;
+    max-height: 90dvh;
+  }
+  .network-section-heading {
+    flex-wrap: wrap;
+  }
+  .network-connection {
+    padding: 12px;
+  }
+  .network-connection .shared-actions {
+    align-items: stretch;
+  }
+  .network-connection .shared-actions > select,
+  .network-connection .shared-actions > button {
+    width: 100%;
+    flex-basis: 100%;
+  }
+  .network-self {
+    padding: 12px;
+    gap: 9px;
+  }
+  .network-node-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .network-branches {
+    padding-left: 14px;
+  }
+  .network-branch {
+    padding-left: 12px;
+  }
+  .network-branch::before {
+    width: 7px;
+  }
+  .network-host {
+    padding: 10px;
+  }
+  .network-host-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .network-count {
+    margin-left: 23px;
+  }
+  .network-project {
+    flex-wrap: wrap;
+    padding-left: 12px;
+    gap: 7px;
+  }
+  .network-project .network-node-copy {
+    flex-basis: calc(100% - 25px);
+  }
+  .network-project .secondary-button {
+    margin: 3px 0 2px 21px;
+  }
+  .network-extra > summary > span {
+    display: block;
+    margin: 2px 0 0 14px;
+  }
+}
