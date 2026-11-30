@@ -4,6 +4,22 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-11-30
+
+### Added
+
+- Explicit local DOCX file-card import into reviewable Markdown, with body headings, direct emphasis, basic lists/tables and placeholders for unsupported media. Reuse the text editor, volatile drafts, exports and explicit Save as flow to create an independent file; preserve original Word downloads and card hashes. Show the saved Markdown copy path.
+- Allow Readers to convert/view/download received Word content without gaining write access. Keep legacy `.doc`, macro-enabled documents and templates outside the import workflow. Image generation remains planned.
+
+### Security
+
+- Parse archives/XML only in a disposable, timed worker, without uploads, provider calls, relationship/media fetches, native Word execution or main-thread fallback. Preflight bounded ZIP directories/selected expanded sizes, verify local metadata/checksums and reject unsafe/duplicate names, encryption, known active/embedded parts, DTD/entity declarations and XML processing instructions.
+- Bound source/part/total XML sizes, element count/depth, paragraphs, table cells/columns and Markdown output. Initial saves require a new path and existing server-side permissions/hash checks; cancellation and errors leave originals untouched. Preserve endpoint CSP. Content conversion is not an OS sandbox, signature verification or layout-perfect Word round-tripping.
+
+### Tests
+
+- Verify stored/deflated and strict-namespace OOXML, generated Word export reimport, formatting, literal HTML/media handling, ignored external relationships, unchanged input, malformed/forged archives and XML/complexity limits. Cover explicit desktop/mobile conversion, existing-destination rejection, new-file review/save/reopen, unchanged original downloads, unsupported/legacy files, Reader access, worker close/timeout/recovery and authenticated endpoint CSP compatibility. General real-world DOCX fidelity and desktop Word/LibreOffice appearance remain manually unverified.
+
 ## [1.9.0] - 2026-11-30
 
 ### Added

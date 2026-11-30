@@ -1,6 +1,6 @@
 {
   "name": "pi-chat",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "description": "Local web workspace and background server for Pi",
   "repository": {
@@ -52,6 +52,7 @@
   "dependencies": {
     "docx": "^9.16.2",
     "express": "^5.1.0",
+    "fflate": "^0.8.3",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
@@ -59,6 +60,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
+    "saxes": "^6.0.0",
     "unified": "^11.0.5"
   },
   "devDependencies": {

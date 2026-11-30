@@ -28,6 +28,7 @@ export default function DocumentEditor({
   saved,
   initialView = 'write',
   draftId,
+  suggestedPath,
 }: {
   target: DocumentTarget;
   path?: string;
@@ -39,6 +40,7 @@ export default function DocumentEditor({
   saved: (path: string, file: DocumentFile) => void;
   initialView?: 'write' | 'preview';
   draftId?: string;
+  suggestedPath?: string;
 }) {
   const raw = decodeDocument(initial.data) ?? '';
   const normalized = raw.replace(/\r\n/g, '\n');
@@ -47,7 +49,7 @@ export default function DocumentEditor({
   const [base, setBase] = useState(normalized);
   const [hash, setHash] = useState(initial.hash);
   const [filePath, setFilePath] = useState(path ?? '');
-  const [newPath, setNewPath] = useState('');
+  const [newPath, setNewPath] = useState(suggestedPath ?? '');
   const [view, setView] = useState<'write' | 'preview'>(initialView);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
