@@ -4,6 +4,21 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-30
+
+### Added
+
+- Explicit Print / Save as PDF alongside Word export for current Markdown/text, including unsaved drafts and Reader-accessible received documents. Capture text at click time without workspace writes, uploads, draft replacement or changes to saved/card state. Use the browser/OS print dialog; do not claim that a PDF was saved.
+- Local print formatting for headings, tables and wrapped code, with a lazy-loaded renderer and bounded temporary-frame lifecycle. Retain the existing Word export behavior in a shared compact export row.
+
+### Security
+
+- Use the safe Markdown renderer or escaped plain text in a script-disabled sandbox, with a no-resource child CSP and no remote images/fonts. Preserve endpoint CSP, host/origin checks and existing permissions. Bound text/Markdown complexity, reject concurrent retained previews and clean up after print events, initialization errors/cancellation and a retention fallback.
+
+### Tests
+
+- Verify safe print markup, literal text, escaped titles, size/complexity limits, desktop/mobile click-time snapshots, retained typing, error recovery/frame cleanup, Reader access and production endpoint CSP compatibility. Browser tests intercept native print requests; actual OS dialogs, PDF saves, pagination and printers remain manually unverified. Word import, PDF viewing and image generation are still planned.
+
 ## [1.7.0] - 2026-11-30
 
 ### Added

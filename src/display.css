@@ -183,14 +183,14 @@
 .document-compare .document-added {
   background: #84b76a30;
 }
-.document-word-export {
+.document-exports {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   margin: 10px 0;
 }
-.document-word-export .document-error {
+.document-exports .document-error {
   flex-basis: 100%;
   margin: 0;
 }
