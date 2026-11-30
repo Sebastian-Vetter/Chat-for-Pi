@@ -4,6 +4,21 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-30
+
+### Added
+
+- Explicit local Word (.docx) export from the current Markdown/text editor, including unsaved drafts and Reader-accessible received documents. Capture text at click time, keep subsequent typing intact and leave workspace files, card hashes and draft save state unchanged. Lazy-load conversion code on demand.
+- Convert common Markdown headings, emphasis, code, lists, quotes and GFM tables into declarative OOXML; preserve plain text literally. Use image placeholders, omit raw HTML, keep links as plain text, and sanitize download filenames. Word import and layout-perfect round-tripping remain outside this release.
+
+### Security
+
+- Generate downloads in the browser without document uploads, automatic file writes, macro/object parts, embedded remote images or external relationships. Enforce UTF-8/XML validity, source/output size, AST depth/node, paragraph/run and table bounds; retain drafts on conversion failure. Keep the authenticated endpoint CSP unchanged.
+
+### Tests
+
+- Inspect generated ZIP/OOXML for formatting, literal text, safe content, numbering, metadata, absence of active/external parts and input/complexity limits. Cover desktop/mobile click-time snapshots, typing during module loading, errors without draft loss, shared Reader export, no writes/remote fetches and production downloads through the authenticated endpoint CSP. No live providers or desktop Word application tests.
+
 ## [1.6.0] - 2026-11-30
 
 ### Added

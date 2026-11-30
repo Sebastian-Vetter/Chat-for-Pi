@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import DocumentMarkdown from './DocumentMarkdown';
+import WordExport from './WordExport';
 import {
   decodeDocument,
   documentRequest,
@@ -434,6 +435,7 @@ export default function DocumentEditor({
           </>
         )}
       </div>
+      <WordExport text={text} markdown={markdown} path={filePath || newPath || 'document.md'} />
       <p className="document-hint">
         Drafts stay only in this browser tab's memory until reload. No automatic file writes or
         cloud uploads.
