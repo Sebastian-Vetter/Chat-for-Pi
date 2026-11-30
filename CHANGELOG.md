@@ -4,6 +4,21 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-30
+
+### Added
+
+- Native `propose_document_edit` tool creates persistent, version-bound Markdown/text edit proposals without writing files. `show_file` now returns its SHA-256 to Pi for proposal creation. Preserve BOM/CRLF, reject unchanged/stale proposals, and bound combined captured/replacement text to 20,000 characters.
+- Compact desktop/mobile review dialogs show complete before/after text with a bounded changed-block highlight. Apply only on an explicit human action; reread/compare the captured source before the existing hash-checked queued save. Keep files unchanged on dismissal and retain open editor drafts.
+
+### Security
+
+- Require fresh owner approval before publishing captured source in shared proposals. Readers remain review-only; permission changes during checks and queued writes fail closed. Validate artifact/tool-kind associations and exclude failed tool results from proposal rendering. Ordinary AI file/shell approval policy is unchanged; proposal review is optional, not a sandbox or a universal write gate.
+
+### Tests
+
+- Cover provider-free proposal persistence, version checks, unchanged/invalid/binary/escaping input, BOM/CRLF, shared approval/rejection/cancellation and source changes while awaiting approval. Add desktop/mobile tests for review-only dismissal, explicit single apply, stale versions, write-time races and role revocation during an in-flight source check.
+
 ## [1.5.0] - 2026-11-30
 
 ### Added

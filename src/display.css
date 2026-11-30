@@ -159,7 +159,8 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.document-compare > div {
+.document-compare > div,
+.document-compare > section {
   min-width: 0;
 }
 .document-compare h3 {
@@ -172,6 +173,15 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 11px;
+}
+.document-compare mark {
+  color: inherit;
+}
+.document-compare .document-removed {
+  background: #bd655e30;
+}
+.document-compare .document-added {
+  background: #84b76a30;
 }
 .document-error {
   color: #d6a69a;

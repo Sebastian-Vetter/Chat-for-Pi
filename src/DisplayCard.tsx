@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, FileText, X } from 'lucide-react';
 import DocumentMarkdown from './DocumentMarkdown';
 import DocumentEditor from './DocumentEditor';
+import DocumentProposal from './DocumentProposal';
 import { contentDraftId } from './document-state';
 import {
   documentRequest,
@@ -62,6 +63,14 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
     if (open) dialog.current?.showModal();
   }, [open]);
   if (!artifact) return null;
+  if (artifact.kind === 'document-edit')
+    return (
+      <DocumentProposal
+        key={artifact.hash + artifact.path + artifact.after}
+        artifact={artifact}
+        target={target}
+      />
+    );
   async function show() {
     if (!artifact) return;
     setError('');

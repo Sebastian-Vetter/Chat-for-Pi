@@ -27,6 +27,26 @@ export function keepDocumentDraft(key: string, value?: DocumentDraft) {
     if (drafts.size) window.addEventListener('beforeunload', warnBeforeReload);
   }
 }
+/** One bounded changed block; no quadratic diff on untrusted text. */
+export function documentChange(before: string, after: string) {
+  const a = before.match(/[^\n]*\n|[^\n]+$/g) ?? [],
+    b = after.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  let first = 0,
+    last = 0;
+  while (first < a.length && first < b.length && a[first] === b[first]) first++;
+  while (
+    last < a.length - first &&
+    last < b.length - first &&
+    a[a.length - last - 1] === b[b.length - last - 1]
+  )
+    last++;
+  return {
+    prefix: a.slice(0, first).join(''),
+    before: a.slice(first, a.length - last).join(''),
+    after: b.slice(first, b.length - last).join(''),
+    suffix: last ? a.slice(a.length - last).join('') : '',
+  };
+}
 export type DocumentFormat = 'bold' | 'italic' | 'heading' | 'list' | 'link' | 'code' | 'table';
 export function formatDocument(text: string, start: number, end: number, format: DocumentFormat) {
   const selected = text.slice(start, end);

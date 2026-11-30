@@ -41,6 +41,13 @@ export function displayMessages(
       details?: { artifact?: unknown };
     };
     if (!['user', 'assistant', 'toolResult'].includes(message.role)) return [];
+    const artifact = displayArtifact(message.details?.artifact);
+    const artifactTool =
+      artifact?.kind === 'document-edit'
+        ? 'propose_document_edit'
+        : artifact?.kind === 'file'
+          ? 'show_file'
+          : 'show_content';
     const text =
       typeof message.content === 'string'
         ? message.content
@@ -56,9 +63,11 @@ export function displayMessages(
             toolName: message.toolName,
             isError: message.isError || !!message.errorMessage,
             ...(!message.isError &&
+            !message.errorMessage &&
+            artifact &&
             message.role === 'toolResult' &&
-            ['show_file', 'show_content'].includes(message.toolName ?? '')
-              ? { artifact: displayArtifact(message.details?.artifact) }
+            message.toolName === artifactTool
+              ? { artifact }
               : {}),
           },
         ]
@@ -287,6 +296,7 @@ export class AgentService {
         'update_plan',
         'show_file',
         'show_content',
+        'propose_document_edit',
         'tool_search',
         'mcp__*',
         'list_mcp_resources',

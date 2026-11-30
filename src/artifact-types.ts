@@ -1,6 +1,15 @@
 export type DisplayArtifact =
   | { version: 1; kind: 'markdown' | 'code'; title: string; content: string }
-  | { version: 1; kind: 'file'; title: string; path: string; hash: string };
+  | { version: 1; kind: 'file'; title: string; path: string; hash: string }
+  | {
+      version: 1;
+      kind: 'document-edit';
+      title: string;
+      path: string;
+      hash: string;
+      before: string;
+      after: string;
+    };
 
 /** Validate persisted/untrusted tool details before exposing or rendering them. */
 export function displayArtifact(value: unknown): DisplayArtifact | undefined {
@@ -15,7 +24,7 @@ export function displayArtifact(value: unknown): DisplayArtifact | undefined {
   )
     return { version: 1, kind: v.kind, title: v.title, content: v.content };
   if (
-    v.kind === 'file' &&
+    (v.kind === 'file' || v.kind === 'document-edit') &&
     typeof v.path === 'string' &&
     v.path.length > 0 &&
     v.path.length <= 1000 &&
@@ -23,6 +32,25 @@ export function displayArtifact(value: unknown): DisplayArtifact | undefined {
     !v.path.split('/').some((p) => !p || p === '.' || p === '..') &&
     typeof v.hash === 'string' &&
     /^[a-f0-9]{64}$/.test(v.hash)
-  )
-    return { version: 1, kind: 'file', title: v.title, path: v.path, hash: v.hash };
+  ) {
+    if (v.kind === 'file')
+      return { version: 1, kind: 'file', title: v.title, path: v.path, hash: v.hash };
+    if (
+      typeof v.before === 'string' &&
+      typeof v.after === 'string' &&
+      v.before !== v.after &&
+      v.before.length + v.after.length <= 20000 &&
+      !v.before.includes('\0') &&
+      !v.after.includes('\0')
+    )
+      return {
+        version: 1,
+        kind: 'document-edit',
+        title: v.title,
+        path: v.path,
+        hash: v.hash,
+        before: v.before,
+        after: v.after,
+      };
+  }
 }

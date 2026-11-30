@@ -22,7 +22,7 @@ test('display tools persist validated Markdown/file cards without exposing bytes
   try {
     writeFileSync(join(root, 'notes.md'), '# Notes\n\n**Useful**');
     symlinkSync('/etc/hosts', join(root, 'linked'));
-    const [show, file] = displayTools(record, approvals);
+    const [show, file, propose] = displayTools(record, approvals);
     const content = await show.execute(
       'content',
       { title: 'Overview', format: 'markdown', content: '| A | B |\n|---|---|\n| 1 | 2 |' },
@@ -41,6 +41,18 @@ test('display tools persist validated Markdown/file cards without exposing bytes
     assert.equal(JSON.stringify(result).includes('Useful'), false);
     for (const path of ['../outside', '/etc/hosts', 'linked', 'a/../notes.md', '.'])
       await assert.rejects(file.execute('bad', { path }, undefined, undefined, context));
+    const proposal = await propose.execute(
+      'proposal',
+      {
+        path: 'notes.md',
+        title: 'Improve notes',
+        hash: (result.details as { artifact: { hash: string } }).artifact.hash,
+        replacement: '# Notes\n\n**Improved**',
+      },
+      undefined,
+      undefined,
+      context,
+    );
     const session = SessionManager.create(root, join(root, 'sessions'));
     session.appendMessage({ role: 'user', content: 'Show these artifacts', timestamp: Date.now() });
     session.appendMessage({
@@ -48,6 +60,7 @@ test('display tools persist validated Markdown/file cards without exposing bytes
       content: [
         { type: 'toolCall', id: 'content', name: 'show_content', arguments: {} },
         { type: 'toolCall', id: 'file', name: 'show_file', arguments: {} },
+        { type: 'toolCall', id: 'proposal', name: 'propose_document_edit', arguments: {} },
       ],
       api: 'openai-responses',
       provider: 'openai',
@@ -81,11 +94,44 @@ test('display tools persist validated Markdown/file cards without exposing bytes
       isError: false,
       timestamp: Date.now(),
     });
+    session.appendMessage({
+      role: 'toolResult',
+      toolCallId: 'proposal',
+      toolName: 'propose_document_edit',
+      ...proposal,
+      details: JSON.parse(JSON.stringify(proposal.details)),
+      isError: false,
+      timestamp: Date.now(),
+    });
     const messages = displayMessages(
       SessionManager.open(session.getSessionFile()!).buildSessionContext().messages,
     ).filter((message) => message.role === 'toolResult');
     assert.equal(messages[0].artifact?.kind, 'markdown');
     assert.equal(messages[1].artifact?.kind, 'file');
+    assert.equal(messages[2].artifact?.kind, 'document-edit');
+    assert.equal(
+      displayMessages([
+        {
+          role: 'toolResult',
+          toolName: 'show_content',
+          content: 'fake',
+          details: proposal.details,
+        },
+      ])[0].artifact,
+      undefined,
+    );
+    assert.equal(
+      displayMessages([
+        {
+          role: 'toolResult',
+          toolName: 'propose_document_edit',
+          content: 'failed',
+          errorMessage: 'failed',
+          details: proposal.details,
+        },
+      ])[0].artifact,
+      undefined,
+    );
     assert.equal(
       displayArtifact({
         version: 1,
