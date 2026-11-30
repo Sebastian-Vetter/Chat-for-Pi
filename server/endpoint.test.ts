@@ -132,6 +132,7 @@ test('owner authentication protects assets/API, enforces Host/Origin, isolates h
   try {
     const page = await f.call('/');
     assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-security-policy') ?? '', /img-src [^;]*blob:/);
     assert.match(await page.text(), /Installation token/);
     assert.equal((await f.call('/api/chats')).status, 401);
     assert.equal(

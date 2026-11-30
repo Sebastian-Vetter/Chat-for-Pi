@@ -28,6 +28,10 @@ test('web subagent commands persist activation, reject unsupported commands and 
     dispose() {},
   };
   (agents as unknown as { sessions: Map<string, unknown> }).sessions.set(record.id, session);
+  (agents as unknown as { connectionRevisions: Map<string, number> }).connectionRevisions.set(
+    record.id,
+    0,
+  );
   try {
     await agents.prompt(record, '/subagent');
     assert.equal(record.subagentsEnabled, true);

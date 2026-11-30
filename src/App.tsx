@@ -722,6 +722,11 @@ export default function App() {
                       <MessageView
                         key={index}
                         message={message}
+                        fileTarget={
+                          active
+                            ? { id: active, remote: false, shared: snapshot?.chat.shared }
+                            : undefined
+                        }
                         selected={selectedResponses.includes(index)}
                         toggleSelected={() =>
                           setSelectedResponses((current) =>

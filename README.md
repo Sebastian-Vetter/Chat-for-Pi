@@ -278,6 +278,36 @@ Click **Tools** in the header (⌘⇧E on Mac):
 
 The AGENTS.md section in the left sidebar uses Pi's own context discovery, including global, parent, and workspace instructions and Pi's fallback filenames. For active Pi sessions, the viewer shows the instructions actually loaded by that session; later edits on disk may differ until it reloads. Inactive sessions show discovery from disk. The context meter is an SDK estimate, not a billing token counter; a saved estimate is marked as such after restart.
 
+## AI display tools and MCP connections
+
+Pi can use **`show_content`** to create persistent Markdown/table/code cards and **`show_file`** to show existing workspace files directly in chat. Click **Open preview** for a quiet, keyboard-accessible popup. Markdown/text and PNG/JPEG/GIF/WebP images preview locally; other formats (including PDF/Word/SVG/HTML) remain download-only. No automatic popups, scripts or external Markdown image loads. File cards reference workspace-relative paths plus a content hash: changed files cannot replace that version on first load. Reopening may use the already-loaded preview; ask Pi for a new card to see updates. Revocation blocks new reads, but cannot recall content already received. Files are read only on demand, up to 8 MiB; text previews are limited to 200 KB. Cards survive session reload through Pi's persisted tool results. These are previews, not the planned rich document editor or image-generation tools.
+
+Private conversations and owned/joined shared projects use the same cards. Shared reads use the existing scoped membership gateway; publishing a file card in a shared conversation requires an explicit owner approval. Existing shared Reader/Writer file permissions remain enforced. Workspace confinement applies to the display/file APIs, **not** to trusted Pi shell/tools.
+
+Under **Settings → Connections · MCP servers**, configure explicitly trusted servers as JSON:
+
+```json
+{
+  "docs": {
+    "url": "https://example.com/mcp",
+    "enabled": false,
+    "description": "Search product documentation",
+    "headers": { "Authorization": "Bearer ${DOCS_TOKEN}" }
+  },
+  "local-tools": {
+    "command": "node",
+    "args": ["/absolute/path/to/installed-mcp-server.mjs"],
+    "enabled": false
+  }
+}
+```
+
+Replace the example address/path with a real trusted server and explicitly set `enabled: true`, then confirm Save. Both streamable HTTP and stdio use Pi's native MCP extension. The AI discovers tools through native `tool_search`, plus native resource tools. **Every MCP tool/resource call requires one-shot approval**, regardless of server-provided read-only hints or the conversation's ordinary approval mode. MCP connections are loaded only in private conversations, not shared conversations. This is not credential isolation from trusted shared Pi shell/tools, which still run with the host account's permissions.
+
+Configuration is kept privately in the application's data directory (`connections.json`), separate from CLI/project `mcp.json`; those files and arbitrary TUI extensions are not automatically loaded. Saving does not contact/install servers. Enabled connectors initialize on the next private prompt. Local stdio programs then run with the server account's permissions and may act at startup: review them first; this is not a sandbox. Use one executable and an args array, not shell setup commands. Arguments must not contain credentials. HTTP requires HTTPS except loopback, without URL credentials/query/fragment; `headers`/`env` accept environment references, not literal secrets or `!commands`. Provision those variables in the backend service environment. No connector is enabled by default.
+
+Configuration saves check revisions and preserve invalid/stale drafts. Changes close idle session connections; accepted running work is not interrupted, but further old-configuration calls (including ones waiting for approval) fail closed. Running sessions are cleaned up when settled and recreated on the next prompt. Stdio/HTTP connections are also closed on conversation deletion and backend shutdown. Tool-registration counts are **not** health checks; unavailable/auth-required servers may offer no tools. Inspect private backend/MCP logs if needed. Interactive OAuth sign-in, MCP Apps, provider-specific connector wizards and unrestricted HTML previews are not included. No real external account/provider is contacted by the automated connector tests.
+
 ## Optional server endpoint
 
 Pi, projects and history can run on a dedicated server behind an authenticated HTTPS owner endpoint. This is an opt-in deployment, **not a relay/sync for laptop data** and not an Internet exposure of the LAN gateway. The installation token grants full owner access, not Reader/Writer permission.

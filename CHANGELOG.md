@@ -4,6 +4,22 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-30
+
+### Added
+
+- AI `show_content` and `show_file` tools create persistent, compact chat artifacts with explicit popup previews. Render formatted Markdown/tables, plain code, workspace text and raster images; other files remain download-only. Reuse scoped file reads and hash checks across private and shared conversations, without automatically opening dialogs or loading external Markdown images.
+- A quiet, expandable Settings Connections section configures owner-managed native Pi MCP servers over stdio or streamable HTTP, with deferred tool discovery and resource tools. Configuration is private, revision-checked, disabled by default and separate from CLI/project configuration. Document environment-based credentials, deployment requirements and the boundaries of the initial feature.
+
+### Security
+
+- MCP tool/resource calls always require one-shot approval, including tools claiming read-only hints. Shared conversations cannot use owner connectors. Configuration changes invalidate pending/future old-configuration calls, close idle connections and clean up running-session connections after settlement without replaying side effects. Close native extension resources on conversation deletion and shutdown.
+- Validate persisted display metadata, workspace-relative file paths, bounded content, hashes and raster-image signatures; never execute file HTML/SVG or raw Markdown HTML. File publication to shared readers requires owner approval. Permit local blob image previews in the authenticated endpoint CSP while retaining existing script/Host/Origin restrictions.
+
+### Tests
+
+- Cover artifact persistence, malformed/escaping paths, shared disclosure approval, private connector settings, credential/config rejection and native MCP discovery/calls/resources/revocation/cleanup with a provider-free protocol fixture. Add desktop/mobile browser tests for preview safety, images, downloads, stale files and confirmed connection settings. Rich Word/PDF editing, AI image generation, interactive MCP OAuth and MCP Apps remain outside this release.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

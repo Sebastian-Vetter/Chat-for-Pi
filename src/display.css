@@ -1,0 +1,86 @@
+.display-card {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  background: #ffffff03;
+  min-width: 0;
+}
+.display-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #bec0ba;
+}
+.display-card-heading strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 500;
+}
+.display-card-heading > span {
+  font-size: 10px;
+  color: #81847c;
+}
+.display-card > p,
+.display-card-excerpt {
+  margin: 9px 0 12px;
+  font-size: 12px;
+  color: #969990;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.workspace-dialog.display-dialog {
+  width: min(950px, calc(100vw - 32px));
+  max-width: 950px;
+  max-height: calc(100dvh - 32px);
+}
+.display-dialog h2 {
+  overflow-wrap: anywhere;
+}
+.display-preview {
+  overflow: auto;
+  max-height: 65dvh;
+  min-width: 0;
+  line-height: 1.7;
+  font-size: 14px;
+  padding: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+.display-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 60dvh;
+  object-fit: contain;
+}
+.display-preview pre {
+  overflow: auto;
+  white-space: pre;
+  font-size: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #ffffff05;
+}
+.display-preview table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.display-preview th,
+.display-preview td {
+  padding: 7px 12px;
+  border: 1px solid #ffffff18;
+  text-align: left;
+}
+.display-preview a {
+  color: #b5d7a5;
+}
+@media (max-width: 520px) {
+  .workspace-dialog.display-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 16px;
+  }
+}

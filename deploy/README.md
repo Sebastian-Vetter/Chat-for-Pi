@@ -35,6 +35,12 @@ The app and gateway listen only on **loopback inside the app container**. Caddy 
 
 Provider API keys can be added to the **private** `.env` as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`, followed by an explicit container recreation. For Pi-supported interactive credential setup, use the installed Pi CLI inside the app container (`docker compose exec pi-chat ./node_modules/.bin/pi`); do not copy your whole host home directory. The `/home/node/.pi/agent` volume persists Pi credentials. Docker administrators can inspect environment secrets and volumes; they must be trusted. Never paste `docker compose config` output: use `docker compose config --quiet` for validation.
 
+## Optional MCP connectors
+
+The hosted app also supports owner-managed MCP connections in **Settings → Connections · MCP servers**, using the same private-conversation-only, always-approved tool/resource policy described in the repository README. Connector configuration is included in the `/data` volume. It is separate from CLI `mcp.json` and does not automatically enable existing project/global servers.
+
+Provision connector credentials in the backend environment. With Compose, explicitly pass additional variables in the `pi-chat` service's `environment` section; merely adding a variable to `.env` does **not** inject it into the container. Finish active work before recreating the container to update its environment. Use `${VARIABLE}` references in connector headers/env, not literal keys, URL parameters or command arguments. Stdio servers must already be installed/available inside the container and run as its unprivileged application user; host executables and host home directories are not implicitly mounted. Interactive MCP OAuth sign-in and MCP Apps are not available in the web UI.
+
 ## Activation, sign-out and recovery
 
 **Settings → Server endpoint** shows configuration/status and lets the owner enable or disable access after confirmation. It is independent from LAN sharing. Disabling revokes browser sessions and closes endpoint streams, **not accepted model/tool work**. The disabled setting is saved in `/data/endpoint-settings.json` and survives restart. Local desktop installations remain unconfigured/off unless explicitly configured.

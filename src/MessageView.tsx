@@ -3,6 +3,7 @@ import { Check, ChevronDown, Copy, Terminal } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Message } from './api';
+import DisplayCard, { type DisplayTarget } from './DisplayCard';
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -36,12 +37,16 @@ export default function MessageView({
   selected,
   toggleSelected,
   remoteContent = false,
+  fileTarget,
 }: {
   message: Message;
   selected?: boolean;
   toggleSelected?: () => void;
   remoteContent?: boolean;
+  fileTarget?: DisplayTarget;
 }) {
+  if (message.role === 'toolResult' && message.artifact && !message.isError)
+    return <DisplayCard value={message.artifact} target={fileTarget} />;
   if (message.role === 'toolResult') {
     return (
       <details className={`tool-result ${message.isError ? 'failed' : ''}`}>
