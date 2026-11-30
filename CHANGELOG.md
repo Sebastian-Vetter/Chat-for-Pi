@@ -4,6 +4,21 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-11-30
+
+### Added
+
+- Read-only PDF file-card previews with local canvas rendering, page navigation and a selectable, bounded text alternative. Preserve original downloads and existing scoped/hash-checked reads; Readers can view without receiving edit permission. Word import and image generation remain planned.
+- Lazy-load a locally bundled PDF.js renderer and dedicated worker with bundled standard fonts, character maps and licenses. No document uploads, provider calls, workspace writes, native PDF embeds or endpoint CSP relaxation.
+
+### Security
+
+- Do not activate PDF scripts, link actions, forms, XFA or attachments. Allow auxiliary fetches only for exact bundled same-origin fonts/maps, without redirects or Wasm. Limit source files to 8 MiB / 500 pages, canvas area/side, image pixels and streamed text; cancel streams/rendering and terminate workers on close or timeout. Keep invalid PDF extensions out of the text editor. These guards are not an OS sandbox or a hard parser memory guarantee.
+
+### Tests
+
+- Verify signature/dimension/text bounds and text-stream cancellation, desktop/mobile page rendering and navigation, unchanged downloads/source files, inactive script/link fixtures, stale hashes, malformed/over-limit fallbacks, reopen cleanup, Reader access, stalled-worker timeout/recovery and authenticated endpoint CSP compatibility. General real-world PDF fidelity and assistive-technology behavior remain manually unverified.
+
 ## [1.8.0] - 2026-11-30
 
 ### Added

@@ -77,6 +77,48 @@
 .display-preview a {
   color: #b5d7a5;
 }
+.pdf-viewer {
+  min-width: 0;
+}
+.pdf-viewer .document-toolbar {
+  font-size: 12px;
+}
+.pdf-viewer input {
+  width: 65px;
+  padding: 5px;
+  background: #ffffff08;
+  border: 1px solid #ffffff20;
+  border-radius: 6px;
+  color: inherit;
+}
+.pdf-canvas {
+  overflow: auto;
+  max-height: 48dvh;
+  min-width: 0;
+}
+.pdf-canvas canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: white;
+  margin: 0 auto;
+}
+.pdf-canvas canvas[hidden] {
+  display: none;
+}
+.pdf-text {
+  font-size: 12px;
+  margin: 12px 0;
+}
+.pdf-text summary {
+  cursor: pointer;
+  color: #aeb6a3;
+}
+.display-preview .pdf-text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+}
 .document-editor {
   min-width: 0;
 }
