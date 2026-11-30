@@ -25,7 +25,12 @@ export function documentRequest<T>(
       method: 'POST',
       body: JSON.stringify(target.remote ? { operation, data } : { operation, ...data }),
     },
-  );
+  ).then((result) => {
+    if (typeof window !== 'undefined' && ['upload', 'write', 'remove'].includes(operation)) {
+      window.dispatchEvent(new CustomEvent('pi-chat-files-changed', { detail: target }));
+    }
+    return result;
+  });
 }
 export function decodeDocument(data: string): string | undefined {
   try {

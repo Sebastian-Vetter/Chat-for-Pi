@@ -16,7 +16,7 @@ import { SharedNetwork } from './shared-network.js';
 import { sharedRoutes } from './shared-routes.js';
 import { EndpointGateway, endpointConfig } from './endpoint.js';
 import { SharedFiles } from './shared-files.js';
-import { privateDocumentWrite, privateFileUpload } from './document-files.js';
+import { privateDocumentWrite, privateFileUpload, privateFileRemove } from './document-files.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -243,8 +243,18 @@ app.post('/api/chats/:id/files', async (req, res) => {
       res.json(await privateDocumentWrite(files, req.body));
       return;
     }
-    if (req.body?.operation !== 'read' || typeof req.body.path !== 'string')
-      throw new Error('Choose read, write or upload and a file path');
+    if (req.body?.operation === 'remove') {
+      res.json(await privateFileRemove(files, req.body));
+      return;
+    }
+    if (typeof req.body?.path !== 'string')
+      throw new Error('Choose a workspace-relative file or folder path');
+    if (req.body.operation === 'list') {
+      res.json(files.list(req.body.path));
+      return;
+    }
+    if (req.body.operation !== 'read')
+      throw new Error('Choose list, read, write, upload or remove');
     res.json(files.read(req.body.path));
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });

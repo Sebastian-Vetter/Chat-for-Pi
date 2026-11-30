@@ -571,20 +571,20 @@ export default function App() {
                 changed={refreshShared}
               />
             )}
+            {!remote && <InstructionFiles chatId={active} />}
             {remote && remoteRole ? (
               <SharedFiles
                 key={`remote:${remote}`}
                 target={{ id: remote, remote: true }}
                 writable={remoteRole === 'writer'}
               />
-            ) : !remote && currentChat?.shared ? (
+            ) : !remote && currentChat ? (
               <SharedFiles
                 key={currentChat.id}
-                target={{ id: currentChat.id, remote: false }}
+                target={{ id: currentChat.id, remote: false, shared: !!currentChat.shared }}
                 writable
               />
             ) : null}
-            {!remote && <InstructionFiles chatId={active} />}
             <div className="sidebar-footer">
               <span className="local-dot" />
               <div>

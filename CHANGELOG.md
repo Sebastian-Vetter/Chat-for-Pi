@@ -4,6 +4,18 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-11-30
+
+### Changed
+
+- Place the sidebar Files manager directly below AGENTS.md and make it available for ordinary workspace conversations as well as shared projects. Prompt uploads are browsable in their existing `uploads/` folders; no files are moved or duplicated and draft/drop-only attachments remain unsaved until Send.
+- Reuse the existing scoped file browser, text editor, PDF viewer, Word conversion and download controls for private workspaces. Add rooted private directory listing and confirmed hash-checked deletion serialized with SDK file mutations; retain create-only uploads, size/count bounds, traversal/symlink rejection and shared membership permissions.
+- Refresh the matching file list immediately after successful tab-local upload/save/delete operations, while keeping bounded polling for external changes. Keep file storage in the conversation workspace independent of conversation-history deletion.
+
+### Tests
+
+- Verify desktop/mobile placement and prompt-upload browsing below AGENTS.md, exact uploaded contents, private file editing/deletion and immediate list refresh with polling clocks paused. Cover rooted listing, missing/stale delete hashes, queued mutation conflicts and unchanged shared Reader/Writer document workflows without provider calls.
+
 ## [1.13.0] - 2026-11-30
 
 ### Added

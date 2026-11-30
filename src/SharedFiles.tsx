@@ -10,13 +10,21 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { documentRequest, decodeDocument, type DocumentFile } from './document-files';
+import {
+  documentRequest,
+  decodeDocument,
+  type DocumentFile,
+  type DocumentTarget,
+} from './document-files';
 import DocumentEditor from './DocumentEditor';
 import PdfViewer from './PdfViewer';
 import WordImport from './WordImport';
 import { isPdf } from './pdf-policy';
 
-export type FileTarget = { id: string; remote: boolean };
+export type FileTarget = DocumentTarget;
+function fileRequest<T>(target: FileTarget, operation: string, data: Record<string, unknown> = {}) {
+  return documentRequest<T>({ ...target, shared: target.shared ?? true }, operation, data);
+}
 export function sharedRequest<T>(
   target: FileTarget,
   operation: string,
@@ -66,6 +74,7 @@ function Editor({
   close: () => void;
   changed: () => void;
 }) {
+  const shared = target.remote || target.shared !== false;
   const dialog = useRef<HTMLDialogElement>(null);
   const [original, setOriginal] = useState(value);
   const data = useMemo(() => bytes(value.data), [value.data]);
@@ -91,7 +100,7 @@ function Editor({
     <dialog
       ref={dialog}
       className="workspace-dialog shared-editor display-dialog"
-      aria-label={`Shared file ${path}`}
+      aria-label={`${shared ? 'Shared' : 'Workspace'} file ${path}`}
       onCancel={(event) => {
         event.preventDefault();
         dismiss();
@@ -99,13 +108,17 @@ function Editor({
     >
       <div className="dialog-heading">
         <h2>{path}</h2>
-        <button className="icon-button" aria-label="Close shared file" onClick={dismiss}>
+        <button
+          className="icon-button"
+          aria-label={shared ? 'Close shared file' : 'Close workspace file'}
+          onClick={dismiss}
+        >
           <X size={16} />
         </button>
       </div>
       {wordPath ? (
         <WordImport
-          target={{ ...target, shared: true, writable }}
+          target={{ ...target, shared: target.shared ?? true, writable }}
           path={path}
           data={data}
           sourceHash={value.hash ?? 'new'}
@@ -127,12 +140,12 @@ function Editor({
         </p>
       ) : (
         <DocumentEditor
-          target={{ ...target, shared: true }}
+          target={{ ...target, shared: target.shared ?? true }}
           path={path}
           initial={value}
           writable={writable}
           markdown={/\.(?:md|markdown|mdown)$/i.test(path)}
-          label="Shared file content"
+          label={shared ? 'Shared file content' : 'Workspace file content'}
           dirtyChanged={setDirty}
           saved={(_path, file) => {
             setOriginal(file);
@@ -151,10 +164,15 @@ function Editor({
             className="secondary-button"
             disabled={saving || dirty}
             onClick={async () => {
-              if (!window.confirm(`Delete ${path} from the shared project?`)) return;
+              if (
+                !window.confirm(
+                  `Delete ${path} from the ${shared ? 'shared project' : 'workspace'}?`,
+                )
+              )
+                return;
               setSaving(true);
               try {
-                await sharedRequest(target, 'remove', { path, hash: original.hash });
+                await fileRequest(target, 'remove', { path, hash: original.hash });
                 changed();
                 close();
               } catch (error) {
@@ -179,12 +197,26 @@ export default function SharedFiles({
   target: FileTarget;
   writable: boolean;
 }) {
+  const shared = target.remote || target.shared !== false;
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState('');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<{ path: string; value: FileData }>();
+  useEffect(() => {
+    function changed(event: Event) {
+      const detail = (event as CustomEvent<DocumentTarget>).detail;
+      if (
+        detail.id === target.id &&
+        detail.remote === target.remote &&
+        (detail.shared ?? false) === (target.shared ?? true)
+      )
+        setRevision((value) => value + 1);
+    }
+    window.addEventListener('pi-chat-files-changed', changed);
+    return () => window.removeEventListener('pi-chat-files-changed', changed);
+  }, [target.id, target.remote, target.shared]);
   useEffect(() => {
     if (!open) return;
     let cancelled = false,
@@ -193,7 +225,7 @@ export default function SharedFiles({
       if (loading) return;
       loading = true;
       try {
-        const next = await sharedRequest<Entry[]>(target, 'list', { path });
+        const next = await fileRequest<Entry[]>(target, 'list', { path });
         if (!cancelled) {
           setEntries(next);
           setError('');
@@ -210,10 +242,10 @@ export default function SharedFiles({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [target.id, target.remote, path, open, revision]);
+  }, [target.id, target.remote, target.shared, path, open, revision]);
   const child = (name: string) => (path ? `${path}/${name}` : name);
   return (
-    <div className="shared-files">
+    <section className="shared-files" aria-label={shared ? 'Shared files' : 'Workspace files'}>
       <button
         className="shared-files-toggle"
         aria-expanded={open}
@@ -227,16 +259,16 @@ export default function SharedFiles({
           <div className="shared-file-tools">
             <button
               className="icon-button"
-              aria-label="Parent shared folder"
+              aria-label={shared ? 'Parent shared folder' : 'Parent workspace folder'}
               disabled={!path}
               onClick={() => setPath(path.split('/').slice(0, -1).join('/'))}
             >
               <ChevronLeft size={14} />
             </button>
-            <span title={path}>{path || 'Project'}</span>
+            <span title={path}>{path || (shared ? 'Project' : 'Workspace')}</span>
             <button
               className="icon-button"
-              aria-label="Refresh shared files"
+              aria-label={shared ? 'Refresh shared files' : 'Refresh workspace files'}
               onClick={() => setRevision((value) => value + 1)}
             >
               <RefreshCw size={13} />
@@ -245,7 +277,7 @@ export default function SharedFiles({
               <>
                 <button
                   className="icon-button"
-                  aria-label="New shared file"
+                  aria-label={shared ? 'New shared file' : 'New workspace file'}
                   onClick={() => {
                     const name = window.prompt('New file path, relative to this folder');
                     if (name) setEditing({ path: child(name), value: { data: '', hash: null } });
@@ -257,7 +289,7 @@ export default function SharedFiles({
                   <Upload size={14} />
                   <input
                     type="file"
-                    aria-label="Upload shared file"
+                    aria-label={shared ? 'Upload shared file' : 'Upload workspace file'}
                     onChange={async (event) => {
                       const file = event.target.files?.[0];
                       event.target.value = '';
@@ -265,7 +297,7 @@ export default function SharedFiles({
                       try {
                         if (file.size > 8 * 1024 * 1024)
                           throw new Error('Maximum file size is 8 MiB');
-                        await sharedRequest(target, 'write', {
+                        await fileRequest(target, shared ? 'write' : 'upload', {
                           path: child(file.name),
                           data: await base64(file),
                           hash: null,
@@ -297,7 +329,7 @@ export default function SharedFiles({
                       return;
                     }
                     try {
-                      const value = await sharedRequest<FileData>(target, 'read', {
+                      const value = await fileRequest<FileData>(target, 'read', {
                         path: child(entry.name),
                       });
                       setEditing({ path: child(entry.name), value });
@@ -327,6 +359,6 @@ export default function SharedFiles({
           changed={() => setRevision((value) => value + 1)}
         />
       )}
-    </div>
+    </section>
   );
 }

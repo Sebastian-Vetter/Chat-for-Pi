@@ -109,6 +109,24 @@ for (const width of [1280, 390])
       await expect(input).toHaveValue('Newer unsent prompt');
       expect(uploads.length).toBe(2);
       expect(texts[1]).toContain('Typed during upload');
+      if (width < 700)
+        await page.getByRole('button', { name: 'Open sidebar', exact: true }).click();
+      const manager = page.getByRole('region', { name: 'Workspace files', exact: true });
+      const instructions = await page
+        .getByRole('region', { name: 'Conversation instructions', exact: true })
+        .boundingBox();
+      const managerBox = await manager.boundingBox();
+      expect(managerBox!.y).toBeGreaterThanOrEqual(instructions!.y + instructions!.height - 1);
+      await manager.locator('.shared-files-toggle').click();
+      await manager.getByRole('button', { name: 'uploads', exact: true }).click();
+      await manager.getByRole('button', { name: uploads[0].split('/')[1], exact: true }).click();
+      await manager
+        .getByRole('button', { name: uploads[0].split('/').at(-1)!, exact: true })
+        .click();
+      await expect(
+        page.getByRole('textbox', { name: 'Workspace file content', exact: true }),
+      ).toHaveValue('# Source\nHello');
+      await page.getByRole('button', { name: 'Close workspace file', exact: true }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );

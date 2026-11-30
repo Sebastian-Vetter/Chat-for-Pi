@@ -14,6 +14,18 @@ export async function writeDocumentFile(
     return files.write(path, data, hash);
   });
 }
+export function privateFileRemove(files: SharedFiles, body: { path?: unknown; hash?: unknown }) {
+  if (
+    typeof body.path !== 'string' ||
+    !body.path ||
+    typeof body.hash !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(body.hash)
+  )
+    throw new Error('Choose a file path and its current hash before deleting');
+  const path = body.path,
+    hash = body.hash;
+  return withFileMutationQueue(files.path(path), async () => files.remove(path, hash));
+}
 export function privateFileUpload(
   files: SharedFiles,
   body: { path?: unknown; data?: unknown; hash?: unknown },
