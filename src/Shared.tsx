@@ -903,7 +903,12 @@ export function RemoteSharedView({
                 key={index}
                 message={message}
                 remoteContent
-                fileTarget={{ id, remote: true, shared: true }}
+                fileTarget={{
+                  id,
+                  remote: true,
+                  shared: true,
+                  writable: snapshot.role === 'writer',
+                }}
               />
             ))}
           </section>

@@ -355,10 +355,10 @@ export class SharedNetwork {
         }
       });
       app.use(express.json({ limit: '12mb', inflate: false }));
-      app.post('/rpc', (req, res) => {
+      app.post('/rpc', async (req, res) => {
         try {
           res.setHeader('Cache-Control', 'no-store');
-          res.json(this.shared.rpc(req.body, req.headers.authorization!.slice(7)));
+          res.json(await this.shared.rpc(req.body, req.headers.authorization!.slice(7)));
         } catch (error) {
           res
             .status(403)

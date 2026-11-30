@@ -1,34 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileText, X } from 'lucide-react';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { api } from './api';
+import DocumentMarkdown from './DocumentMarkdown';
+import DocumentEditor from './DocumentEditor';
+import { contentDraftId } from './document-state';
+import {
+  documentRequest,
+  decodeDocument,
+  encodeDocument,
+  type DocumentFile,
+  type DocumentTarget,
+} from './document-files';
 import { displayArtifact } from './artifact-types';
-import { sharedRequest } from './SharedFiles';
+
 import './display.css';
 
-export interface DisplayTarget {
-  id: string;
-  remote: boolean;
-  shared?: boolean;
-}
-function SafeMarkdown({ content }: { content: string }) {
-  return (
-    <Markdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        img: ({ alt }) => <span>[Image: {alt || 'image'} — external images are not loaded]</span>,
-        a: ({ children, ...props }) => (
-          <a {...props} target="_blank" rel="noreferrer">
-            {children}
-          </a>
-        ),
-      }}
-    >
-      {content}
-    </Markdown>
-  );
-}
+export type DisplayTarget = DocumentTarget;
 function imageType(path: string, bytes: Uint8Array) {
   const extension = path.split('.').at(-1)?.toLowerCase();
   if (extension === 'png' && bytes.slice(0, 8).join(',') === '137,80,78,71,13,10,26,10')
@@ -54,7 +40,14 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [preview, setPreview] = useState<{ text?: string; image?: string; download: string }>();
+  const [preview, setPreview] = useState<{
+    text?: string;
+    image?: string;
+    download: string;
+    file: DocumentFile;
+  }>();
+  const [dirty, setDirty] = useState(false);
+  const [savedCopy, setSavedCopy] = useState<{ path: string; file: DocumentFile }>();
   const dialog = useRef<HTMLDialogElement>(null);
   const urls = useRef<string[]>([]);
   const alive = useRef(true);
@@ -82,12 +75,9 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
     }
     setLoading(true);
     try {
-      const result = await (target.remote || target.shared
-        ? sharedRequest<{ data: string; hash: string }>(target, 'read', { path: artifact.path })
-        : api<{ data: string; hash: string }>(`/chats/${target.id}/files`, {
-            method: 'POST',
-            body: JSON.stringify({ operation: 'read', path: artifact.path }),
-          }));
+      const result = await documentRequest<{ data: string; hash: string }>(target, 'read', {
+        path: artifact.path,
+      });
       if (result.hash !== artifact.hash)
         throw new Error('File changed since it was shown. Ask Pi to show the current version.');
       const bytes = Uint8Array.from(atob(result.data), (c) => c.charCodeAt(0));
@@ -107,7 +97,7 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
           /* Binary files remain download-only. */
         }
       }
-      setPreview({ download: url, image: mime ? url : undefined, text });
+      setPreview({ download: url, image: mime ? url : undefined, text, file: result });
       setOpen(true);
     } catch (error) {
       if (alive.current) setError(String(error));
@@ -140,7 +130,13 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
           aria-label={artifact.title}
           onCancel={(event) => {
             event.preventDefault();
-            setOpen(false);
+            if (
+              !dirty ||
+              window.confirm(
+                'Close without saving? Your draft stays in this browser tab until reload.',
+              )
+            )
+              setOpen(false);
           }}
         >
           <div className="dialog-heading">
@@ -148,32 +144,81 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
             <button
               className="icon-button"
               aria-label="Close preview"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                if (
+                  !dirty ||
+                  window.confirm(
+                    'Close without saving? Your draft stays in this browser tab until reload.',
+                  )
+                )
+                  setOpen(false);
+              }}
             >
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-          <div className="display-preview">
-            {artifact.kind === 'markdown' ? (
-              <SafeMarkdown content={artifact.content} />
-            ) : artifact.kind === 'code' ? (
-              <pre>
-                <code>{artifact.content}</code>
-              </pre>
-            ) : preview?.image ? (
-              <img src={preview.image} alt={artifact.title} />
-            ) : preview?.text !== undefined ? (
-              artifact.kind === 'file' && /\.(?:md|markdown|mdown)$/i.test(artifact.path) ? (
-                <SafeMarkdown content={preview.text} />
+          {target &&
+          (artifact.kind === 'file'
+            ? preview?.text !== undefined
+            : !artifact.content.includes('\0')) ? (
+            <DocumentEditor
+              target={target}
+              path={artifact.kind === 'file' ? artifact.path : savedCopy?.path}
+              initial={
+                artifact.kind === 'file'
+                  ? preview!.file
+                  : (savedCopy?.file ?? { data: encodeDocument(artifact.content), hash: null })
+              }
+              writable={!target.remote || target.writable === true}
+              markdown={
+                artifact.kind === 'markdown' ||
+                (artifact.kind === 'file' && /\.(?:md|markdown|mdown)$/i.test(artifact.path))
+              }
+              initialView="preview"
+              draftId={
+                artifact.kind === 'file'
+                  ? artifact.path
+                  : `content:${contentDraftId(artifact.content)}`
+              }
+              dirtyChanged={setDirty}
+              saved={(path, file) => {
+                setSavedCopy({ path, file });
+                if (artifact.kind === 'file') {
+                  const url = URL.createObjectURL(
+                    new Blob([Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))], {
+                      type: 'application/octet-stream',
+                    }),
+                  );
+                  urls.current.forEach((value) => URL.revokeObjectURL(value));
+                  urls.current = [url];
+                  setPreview({ text: decodeDocument(file.data), file, download: url });
+                }
+              }}
+            />
+          ) : (
+            <div className="display-preview">
+              {artifact.kind === 'markdown' ? (
+                <DocumentMarkdown content={artifact.content} />
+              ) : artifact.kind === 'code' ? (
+                <pre>
+                  <code>{artifact.content}</code>
+                </pre>
+              ) : preview?.image ? (
+                <img src={preview.image} alt={artifact.title} />
+              ) : preview?.text !== undefined ? (
+                artifact.kind === 'file' && /\.(?:md|markdown|mdown)$/i.test(artifact.path) ? (
+                  <DocumentMarkdown content={preview.text} />
+                ) : (
+                  <pre>{preview.text}</pre>
+                )
               ) : (
-                <pre>{preview.text}</pre>
-              )
-            ) : (
-              <p>
-                This format is download-only. PDF and Word editing are not included in this preview.
-              </p>
-            )}
-          </div>
+                <p>
+                  This format is download-only. PDF and Word editing are not included in this
+                  preview.
+                </p>
+              )}
+            </div>
+          )}
           {artifact.kind === 'file' && preview && (
             <a
               className="secondary-button"

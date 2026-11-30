@@ -16,6 +16,7 @@ import { SharedNetwork } from './shared-network.js';
 import { sharedRoutes } from './shared-routes.js';
 import { EndpointGateway, endpointConfig } from './endpoint.js';
 import { SharedFiles } from './shared-files.js';
+import { privateDocumentWrite } from './document-files.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -229,12 +230,17 @@ app.param('id', (_req, res, next, id) => {
   next();
 });
 app.get('/api/chats/:id', (req, res) => res.json(agents.snapshot(store.get(req.params.id)!)));
-app.post('/api/chats/:id/files', (req, res) => {
+app.post('/api/chats/:id/files', async (req, res) => {
   try {
-    if (req.body?.operation !== 'read' || typeof req.body.path !== 'string')
-      throw new Error('Only file reading is supported');
+    const files = new SharedFiles(store.get(req.params.id)!.cwd);
     res.setHeader('Cache-Control', 'no-store');
-    res.json(new SharedFiles(store.get(req.params.id)!.cwd).read(req.body.path));
+    if (req.body?.operation === 'write') {
+      res.json(await privateDocumentWrite(files, req.body));
+      return;
+    }
+    if (req.body?.operation !== 'read' || typeof req.body.path !== 'string')
+      throw new Error('Choose read or write and a file path');
+    res.json(files.read(req.body.path));
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
   }

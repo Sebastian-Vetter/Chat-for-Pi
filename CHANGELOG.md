@@ -4,6 +4,21 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-30
+
+### Added
+
+- Quiet Markdown/UTF-8 text editing in chat artifact popups and shared Files, with Write/Preview, compact formatting, undo/redo, keyboard shortcuts, explicit hash-checked saves and save-as for content cards. Preserve CRLF line endings and UTF-8 BOMs; keep editing limited to 200 KB without executing HTML or loading external Markdown images.
+- Bounded browser-tab-only draft recovery, reload/close warnings, draft downloads and side-by-side comparison when a file changes externally. Never automatically replace unsaved text, including typing during an in-flight save or reload. Word/PDF conversion, AI edit proposals and image generation remain planned.
+
+### Security
+
+- Serialize document saves with the native Pi per-file mutation queue, retain canonical-root/symlink and stale-hash checks, and recheck remote writer grants after waiting. Readers remain read-only; role changes preserve local drafts without granting write access. Private document writes require bounded canonical base64 UTF-8 and an explicit current hash (or null for a new file).
+
+### Tests
+
+- Cover text validation, path confinement, stale writes behind SDK mutations, queued writer revocation, bounded drafts and Markdown formatting. Add desktop/mobile browser coverage for editing, save-as, recovery, conflict comparison, downloads, Reader/Writer changes and typing during delayed save/reload responses. Retain safe preview fallback for content containing NUL bytes.
+
 ## [1.4.0] - 2026-11-30
 
 ### Added
