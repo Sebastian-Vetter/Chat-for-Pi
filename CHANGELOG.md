@@ -4,6 +4,21 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-11-30
+
+### Added
+
+- Compact paperclip upload control in regular chat composers. Explicitly select one file up to 8 MiB, review its workspace-relative destination and confirm creation; preserve prompt drafts and offer existing text/image/PDF previews and Word import afterward. Starting from a new conversation creates an empty chat in the selected workspace without a provider request.
+- Upload arbitrary binary/empty files through a separate create-only operation, preserving existing text-write validation. Temporary preview shortcuts are not persisted tool artifacts; files remain in the workspace. Existing scoped Shared Files uploads are unchanged.
+
+### Security
+
+- Require canonical bounded base64 and null create-only hashes, with existing canonical-root/symlink checks and Pi per-file mutation queue serialization. Reject overwrites and do not replay uploads automatically. No prompt submission, provider upload, automatic execution or file-card publication. Keep the 12 MiB JSON/proxy allowance scoped to file routes and retain host/origin, authentication and CSP protections.
+
+### Tests
+
+- Verify arbitrary-byte/empty/max-size uploads, invalid data and paths, symlink/overwrite rejection and concurrent SDK file creation. Cover desktop/mobile destination confirmation, unchanged existing files/drafts, DOCX preview conversion, oversized client rejection, empty uploads/new chats without provider prompts and multi-megabyte authenticated-endpoint uploads. No live-provider calls.
+
 ## [1.10.1] - 2026-11-30
 
 ### Added

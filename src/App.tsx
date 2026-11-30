@@ -37,6 +37,7 @@ import TaskPanel from './TaskPanel';
 import WorkDock from './WorkDock';
 import { TypingIndicator, useSharedTyping } from './SharedTyping';
 import ConversationActions from './ConversationActions';
+import FileUpload from './FileUpload';
 import './productivity.css';
 import {
   useShared,
@@ -845,6 +846,27 @@ export default function App() {
                     <ChevronDown size={12} />
                   </div>
                   <div className="composer-right">
+                    {!currentChat?.shared && (
+                      <FileUpload
+                        disabled={loading || sending || (!!active && !connected)}
+                        prepare={async () => {
+                          if (currentChat)
+                            return {
+                              target: { id: currentChat.id, remote: false },
+                              workspace: currentChat.cwd,
+                            };
+                          if (active)
+                            throw new Error('Wait for the conversation to load before uploading');
+                          const chat = await api<Chat>('/chats', {
+                            method: 'POST',
+                            body: JSON.stringify({ cwd }),
+                          });
+                          setChats((current) => [chat, ...current]);
+                          setActive(chat.id);
+                          return { target: { id: chat.id, remote: false }, workspace: chat.cwd };
+                        }}
+                      />
+                    )}
                     <span className="enter-hint">
                       {snapshot?.busy
                         ? queuesEnabled

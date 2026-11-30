@@ -306,7 +306,10 @@ export class EndpointGateway {
         res.status(503).json({ error: 'Endpoint connection limit reached' });
         return;
       }
-      const limit = req.path.startsWith('/api/shared/') ? 12 * 1024 * 1024 : 1024 * 1024;
+      const limit =
+        req.path.startsWith('/api/shared/') || /^\/api\/chats\/[^/]+\/files$/.test(req.path)
+          ? 12 * 1024 * 1024
+          : 1024 * 1024;
       if (Number(req.headers['content-length'] ?? 0) > limit) {
         res.status(413).end();
         return;

@@ -14,6 +14,22 @@ export async function writeDocumentFile(
     return files.write(path, data, hash);
   });
 }
+export function privateFileUpload(
+  files: SharedFiles,
+  body: { path?: unknown; data?: unknown; hash?: unknown },
+) {
+  if (
+    typeof body.path !== 'string' ||
+    typeof body.data !== 'string' ||
+    body.hash !== null ||
+    body.data.length > Math.ceil((8 * 1024 * 1024) / 3) * 4
+  )
+    throw new Error('Choose a new workspace-relative file path and a file up to 8 MiB');
+  const bytes = Buffer.from(body.data, 'base64');
+  if (bytes.length > 8 * 1024 * 1024 || bytes.toString('base64') !== body.data)
+    throw new Error('Uploads require canonical base64 data up to 8 MiB');
+  return writeDocumentFile(files, body.path, body.data, null);
+}
 export function privateDocumentWrite(
   files: SharedFiles,
   body: { path?: unknown; data?: unknown; hash?: unknown },
