@@ -4,6 +4,18 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.12.2] - 2026-11-30
+
+### Changed
+
+- Replace the five-icon hover toolbar in chat rows with one compact three-dot menu in a permanently reserved column. Keep row heights and title widths unchanged on hover/open, retain a quiet desktop appearance and provide always-visible 44 px touch/small-screen targets.
+- Show labeled Pin/Unpin, Move to folder, Rename, Archive/Restore and separated Delete actions in a native top-layer popover, without clipping inside the scrollable sidebar. Keep the menu within viewport bounds and reposition on resize/scroll; preserve existing action handlers and confirmations.
+
+### Accessibility and tests
+
+- Support Enter/Space and arrow-key opening, Arrow/Home/End menu navigation, Escape focus return, Tab dismissal and native outside-click/single-popover behavior. Focus navigation does not scroll or shift chat rows; menu overflow scrolls locally. Respect existing Reduce Motion preferences without adding animations.
+- Measure row/title geometry before hover, while open and after closing on desktop/mobile, with long titles and real touch input. Test keyboard controls, viewport bounds, rename/delete confirmation and existing pin/folder/archive/restore workflows.
+
 ## [1.12.1] - 2026-11-30
 
 ### Fixed

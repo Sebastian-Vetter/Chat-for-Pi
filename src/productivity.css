@@ -346,16 +346,6 @@
   font-size: 10px;
   padding: 4px;
 }
-.chat-list .chat-item {
-  flex-wrap: wrap;
-}
-.chat-list .chat-item-actions {
-  position: static;
-  width: 100%;
-  justify-content: flex-end;
-  background: none;
-  margin: 0 3px 4px;
-}
 .session-group-heading {
   margin: 16px 8px 6px;
   font-size: 10px;

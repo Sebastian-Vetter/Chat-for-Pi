@@ -98,19 +98,28 @@ for (const width of [1280, 390]) {
         .locator('.chat-item')
         .filter({ has: page.getByRole('button', { name: `Workflow ${chat.id}`, exact: true }) });
       await row.hover();
-      await row.getByRole('button', { name: `Pin Workflow ${chat.id}`, exact: true }).click();
+      await row
+        .getByRole('button', { name: `Chat actions for Workflow ${chat.id}`, exact: true })
+        .click();
+      await row.getByRole('menuitem', { name: `Pin Workflow ${chat.id}`, exact: true }).click();
+      await row
+        .getByRole('button', { name: `Chat actions for Workflow ${chat.id}`, exact: true })
+        .click();
       await expect(
-        row.getByRole('button', { name: `Unpin Workflow ${chat.id}`, exact: true }),
-      ).toHaveCount(1);
+        row.getByRole('menuitem', { name: `Unpin Workflow ${chat.id}`, exact: true }),
+      ).toBeVisible();
       page.once('dialog', (dialog) => dialog.accept('My project folder'));
       await row
-        .getByRole('button', { name: `Move Workflow ${chat.id} to folder`, exact: true })
+        .getByRole('menuitem', { name: `Move Workflow ${chat.id} to folder`, exact: true })
         .click();
       await page
         .getByRole('combobox', { name: 'Group sessions', exact: true })
         .selectOption('folder');
       // Unpin to see the custom folder group, then restore the favorite.
-      await row.getByRole('button', { name: `Unpin Workflow ${chat.id}`, exact: true }).click();
+      await row
+        .getByRole('button', { name: `Chat actions for Workflow ${chat.id}`, exact: true })
+        .click();
+      await row.getByRole('menuitem', { name: `Unpin Workflow ${chat.id}`, exact: true }).click();
       await expect(
         page.locator('.session-group-heading').filter({ hasText: 'Folder · My project folder' }),
       ).toBeVisible();

@@ -17,7 +17,8 @@ for (const width of [1280, 390]) {
       await expect(page.getByText('YOUR CONVERSATIONS', { exact: true })).toHaveCount(0);
       const item = page.locator('.chat-item').filter({ hasText: title });
       await item.hover();
-      await item.getByRole('button', { name: `Archive ${title}`, exact: true }).click();
+      await item.getByRole('button', { name: `Chat actions for ${title}`, exact: true }).click();
+      await item.getByRole('menuitem', { name: `Archive ${title}`, exact: true }).click();
       await expect(
         page.getByRole('navigation', { name: 'Conversations', exact: true }).getByText(title),
       ).toHaveCount(0);
@@ -29,7 +30,8 @@ for (const width of [1280, 390]) {
       await openSidebar();
       await page.getByRole('button', { name: 'Open session archive', exact: true }).click();
       await item.hover();
-      await item.getByRole('button', { name: `Restore ${title}`, exact: true }).click();
+      await item.getByRole('button', { name: `Chat actions for ${title}`, exact: true }).click();
+      await item.getByRole('menuitem', { name: `Restore ${title}`, exact: true }).click();
       await expect(
         page.getByRole('navigation', { name: 'Archived sessions', exact: true }).getByText(title),
       ).toHaveCount(0);
