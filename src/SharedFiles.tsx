@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   Download,
@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 import { documentRequest, decodeDocument, type DocumentFile } from './document-files';
 import DocumentEditor from './DocumentEditor';
+import PdfViewer from './PdfViewer';
+import WordImport from './WordImport';
+import { isPdf } from './pdf-policy';
 
 export type FileTarget = { id: string; remote: boolean };
 export function sharedRequest<T>(
@@ -65,7 +68,12 @@ function Editor({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [original, setOriginal] = useState(value);
-  const decoded = decodeDocument(value.data);
+  const data = useMemo(() => bytes(value.data), [value.data]);
+  const pdfPath = /\.pdf$/i.test(path);
+  const wordPath = /\.docx$/i.test(path);
+  const documentFormat = pdfPath || /\.(?:docx?|docm|dotx?|dotm)$/i.test(path);
+  const decoded = documentFormat ? undefined : decodeDocument(value.data);
+  const [copy, setCopy] = useState<{ path: string; file: DocumentFile }>();
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -95,7 +103,24 @@ function Editor({
           <X size={16} />
         </button>
       </div>
-      {decoded === undefined ? (
+      {wordPath ? (
+        <WordImport
+          target={{ ...target, shared: true, writable }}
+          path={path}
+          data={data}
+          sourceHash={value.hash ?? 'new'}
+          copy={copy}
+          changed={(next) => {
+            setCopy(next);
+            if (next.path) changed();
+          }}
+          dirtyChanged={setDirty}
+        />
+      ) : pdfPath && isPdf(data) ? (
+        <div className="display-preview">
+          <PdfViewer data={data} />
+        </div>
+      ) : decoded === undefined ? (
         <p>
           Binary or large file. Download to view it locally (8 MiB maximum; text editing up to 200
           KB).

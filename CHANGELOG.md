@@ -4,6 +4,20 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-11-30
+
+### Added
+
+- Reuse the local PDF viewer and explicit Word-to-Markdown import under Shared → Files, with the same page/text controls, bounded workers and scoped Reader/Writer permissions as file cards. Refresh the file listing when a converted Markdown copy is saved.
+
+### Fixed
+
+- Keep shared PDF/Word-family files out of the plain-text editor, including invalid PDFs, legacy Word files and macro/template formats. Preserve original-file downloads/deletion independently from imported Markdown copy saves, and block deletion while imported edits are dirty. Role revocation retains loaded text while removing save/delete controls.
+
+### Tests
+
+- Cover Reader and Writer document workflows at desktop/mobile sizes, PDF page navigation/text, explicit Word conversion, no automatic writes, new-copy save targets, unchanged original downloads, dirty-delete protection, role revocation and unsupported-file fallbacks. No provider calls or physical LAN tests.
+
 ## [1.10.0] - 2026-11-30
 
 ### Added
