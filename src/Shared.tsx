@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Circle, Copy, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
-import { api, type Chat, type Message } from './api';
+import { api, type Chat, type Message, type LimitRecovery as Recovery } from './api';
+import LimitRecovery from './LimitRecovery';
 import SharedFiles, { sharedRequest } from './SharedFiles';
 import MessageView from './MessageView';
 import NetworkTopology, { type NetworkPeer, type LocalProject } from './NetworkTopology';
@@ -761,6 +762,7 @@ interface RemoteSnapshot {
   messages: Message[];
   queue: { id: string; text: string }[];
   queuePaused: boolean;
+  limitRecovery?: Recovery;
   queuesEnabled: boolean;
   busy: boolean;
   error?: string;
@@ -922,6 +924,7 @@ export function RemoteSharedView({
         </div>
       )}
       <div className="composer-area shared-remote-footer">
+        <LimitRecovery recovery={snapshot?.limitRecovery} />
         <TypingIndicator people={snapshot?.typing ?? []} self={identityId} />
         {error && (
           <p className="shared-error" role="alert" tabIndex={0}>

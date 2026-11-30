@@ -4,6 +4,23 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-11-30
+
+### Added
+
+- Persistent five-hour automatic continuation after recognized provider rate/usage-limit failures, with an estimated countdown, due time, pause/enable and cancel controls above the composer. Show shared participants a read-only countdown; hosts manage recovery.
+- Continue using the same conversation context/model rather than replaying the original prompt, ahead of later queued prompts. Ask Pi to inspect prior tool results/workspace state and avoid repeating completed actions. Preserve normal approvals, independent conversations and original shared Writer grant attribution.
+
+### Safety
+
+- Treat five hours as an estimate, not a confirmed allowance reset or exact execution checkpoint. Exclude context overflow, billing/auth and local queue/tool limit errors. Retry a new five-hour window only after another recognized provider limit.
+- Persist minimal recovery metadata; consume it before invoking Pi to avoid crash-driven duplicate continuation. Do not recover the already-failed inflight prompt into the queue when a cooldown exists. Stop/cancel and manual replacement prompts supersede timers; disabling queues pauses recovery and re-enabling requires a separate explicit decision.
+- Recheck shared Writer grants both when the timer expires and after asynchronous session loading; pending approvals block scheduled execution. Expose no grant credentials in snapshots. Preserve scheduled waits across graceful restart, without changing service lifecycle.
+
+### Tests
+
+- Verify detection/countdown bounds, five-hour timing, same-context continuation without original-prompt replay, queue ordering/independence, repeated limits, pause/cancel and queue-policy behavior, restart persistence/consume semantics, shared grant revocation and public metadata filtering. Cover desktop/mobile countdown/reload/controls and joined Reader visibility. Recovery tests use stub sessions and simulated clocks; actual provider reset timing remains unverified.
+
 ## [1.11.0] - 2026-11-30
 
 ### Added

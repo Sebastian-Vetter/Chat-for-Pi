@@ -7,6 +7,14 @@ import {
   type AgentSession,
 } from '@earendil-works/pi-coding-agent';
 import { existsSync, mkdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import {
+  CONTINUE_PROMPT,
+  LIMIT_WAIT_MS,
+  isProviderLimit,
+  publicRecovery,
+  type LimitRecovery,
+} from './limit-recovery.js';
 import { join } from 'node:path';
 import type { ChatRecord, ChatStore } from './store.js';
 import { conversationInstructions } from './instructions.js';
@@ -85,6 +93,8 @@ export class AgentService {
   private globalListeners = new Set<(summary: unknown) => void>();
   private summaries = new Map<string, string>();
   private closing = false;
+  private recoveryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private cancelledRuns = new Set<string>();
   private connectionRevisions = new Map<string, number>();
   readonly connections: Connections;
   readonly queues: PromptQueues;
@@ -119,6 +129,110 @@ export class AgentService {
       },
     );
     this.subagents = new Subagents(this.runtime, activity, (record) => this.publish(record));
+    for (const record of this.store.list()) this.armRecovery(record);
+  }
+  private clearRecovery(id: string) {
+    clearTimeout(this.recoveryTimers.get(id));
+    this.recoveryTimers.delete(id);
+    if (this.queues.state(id).recovery) this.queues.recovery(id);
+  }
+  private armRecovery(record: ChatRecord) {
+    clearTimeout(this.recoveryTimers.get(record.id));
+    this.recoveryTimers.delete(record.id);
+    const recovery = this.queues.state(record.id).recovery;
+    if (this.closing || !recovery?.automatic || !this.settings.read().queuesEnabled) return;
+    const delay = Math.max(0, Date.parse(recovery.retryAt) - Date.now());
+    if (!Number.isFinite(delay)) {
+      this.clearRecovery(record.id);
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        this.recoveryTimers.delete(record.id);
+        void this.recover(record, recovery.id).catch((error) => {
+          this.errors.set(
+            record.id,
+            `Automatic continuation failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+          const pending = this.queues.state(record.id).recovery;
+          if (pending) this.queues.recovery(record.id, { ...pending, automatic: false });
+          this.publish(record);
+        });
+      },
+      Math.min(delay, 2147483647),
+    );
+    timer.unref();
+    this.recoveryTimers.set(record.id, timer);
+  }
+  private async recover(record: ChatRecord, id: string) {
+    const recovery = this.queues.state(record.id).recovery;
+    if (
+      !recovery ||
+      recovery.id !== id ||
+      !recovery.automatic ||
+      this.closing ||
+      !this.store.get(record.id) ||
+      !this.settings.read().queuesEnabled
+    )
+      return;
+    if (Date.parse(recovery.retryAt) > Date.now()) {
+      this.armRecovery(record);
+      return;
+    }
+    if (this.busy(record.id)) {
+      this.queues.recovery(record.id, { ...recovery, automatic: false });
+      this.publish(record);
+      return;
+    }
+    if (
+      (recovery.actorId &&
+        !this.sharedWriterAllowed?.(record.id, recovery.actorId, recovery.actorGrant)) ||
+      this.approvals.list(record.id).length
+    ) {
+      this.clearRecovery(record.id);
+      this.queues.pause(record.id, true);
+      this.errors.set(
+        record.id,
+        'Automatic continuation cancelled: access changed or an approval is pending.',
+      );
+      this.publish(record);
+      return;
+    }
+    // Consume durably before invoking Pi: a crash never replays an accepted continuation.
+    this.clearRecovery(record.id);
+    this.queues.pause(record.id, !recovery.resumeQueue);
+    await this.prompt(
+      record,
+      CONTINUE_PROMPT,
+      recovery.model,
+      recovery.actorId ? { actorId: recovery.actorId, actorGrant: recovery.actorGrant } : undefined,
+    );
+  }
+  private waitForLimit(
+    record: ChatRecord,
+    error: string,
+    model: string | undefined,
+    actor: { actorId: string; actorGrant?: string } | undefined,
+    resumeQueue: boolean,
+  ) {
+    if (
+      !isProviderLimit(error) ||
+      this.cancelledRuns.has(record.id) ||
+      this.approvals.list(record.id).length ||
+      this.closing
+    )
+      return;
+    const recovery: LimitRecovery = {
+      id: randomUUID(),
+      retryAt: new Date(Date.now() + LIMIT_WAIT_MS).toISOString(),
+      automatic: this.settings.read().queuesEnabled,
+      resumeQueue,
+      model,
+      ...actor,
+    };
+    this.queues.pause(record.id, true);
+    this.queues.recovery(record.id, recovery);
+    this.armRecovery(record);
   }
   summariesList() {
     return this.store.list().map((chat) => ({
@@ -139,7 +253,13 @@ export class AgentService {
     // Disable first so even a failed pause/save cannot launch another queued prompt.
     if (!enabled) this.settings.update(false);
     for (const record of this.store.list()) {
-      if (!this.queues.state(record.id).items.length) continue;
+      const recovery = this.queues.state(record.id).recovery;
+      if (!this.queues.state(record.id).items.length && !recovery) continue;
+      if (recovery) {
+        this.queues.recovery(record.id, { ...recovery, automatic: false });
+        clearTimeout(this.recoveryTimers.get(record.id));
+        this.recoveryTimers.delete(record.id);
+      }
       this.queues.pause(record.id, true);
       this.publish(record);
     }
@@ -158,15 +278,21 @@ export class AgentService {
   pauseQueue(record: ChatRecord, paused: boolean) {
     if (!paused && !this.settings.read().queuesEnabled)
       throw new Error('Prompt queues are disabled. Enable them in Settings first.');
-    this.queues.pause(record.id, paused);
+    const recovery = this.queues.state(record.id).recovery;
+    if (recovery) {
+      this.queues.recovery(record.id, { ...recovery, automatic: !paused });
+      this.armRecovery(record);
+    }
+    this.queues.pause(record.id, recovery ? true : paused);
     this.publish(record);
-    if (!paused) this.drain(record);
+    if (!paused && !recovery) this.drain(record);
   }
   private drain(record: ChatRecord) {
     if (
       this.closing ||
       !this.settings.read().queuesEnabled ||
       this.busy(record.id) ||
+      this.queues.state(record.id).recovery ||
       !this.store.get(record.id)
     )
       return;
@@ -178,7 +304,12 @@ export class AgentService {
       this.drain(record);
       return;
     }
-    void this.prompt(record, next.text, next.model)
+    void this.prompt(
+      record,
+      next.text,
+      next.model,
+      next.actorId ? { actorId: next.actorId, actorGrant: next.actorGrant } : undefined,
+    )
       .finally(() => {
         this.queues.complete(record.id);
         this.publish(record);
@@ -209,6 +340,7 @@ export class AgentService {
       approvals: this.approvals.list(record.id),
       queue: this.queues.state(record.id).items,
       queuePaused: this.queues.state(record.id).paused,
+      limitRecovery: publicRecovery(this.queues.state(record.id).recovery),
       events: this.activity.list(record.id),
       messages: displayMessages(messages, session?.state.streamingMessage),
       busy: this.busy(record.id),
@@ -366,9 +498,18 @@ export class AgentService {
     });
     return session;
   }
-  async prompt(record: ChatRecord, text: string, modelKey?: string) {
+  async prompt(
+    record: ChatRecord,
+    text: string,
+    modelKey?: string,
+    actor?: { actorId: string; actorGrant?: string },
+  ) {
     if (this.closing) throw new Error('The server is shutting down');
     if (this.busy(record.id)) throw new Error('This chat is already running');
+    this.clearRecovery(record.id);
+    this.cancelledRuns.delete(record.id);
+    const resumeQueue = !this.queues.state(record.id).paused;
+    let recoveryModel = modelKey;
     const runId = this.activity.start(record.id, 'agent', 'Pi coding run', text);
     this.running.add(record.id);
     this.errors.delete(record.id);
@@ -383,6 +524,10 @@ export class AgentService {
         if (!model) throw new Error('Model is not available. Check your Pi credentials.');
         await session.setModel(model);
       }
+      recoveryModel = session.model ? `${session.model.provider}/${session.model.id}` : modelKey;
+      if (actor && !this.sharedWriterAllowed?.(record.id, actor.actorId, actor.actorGrant))
+        throw new Error('Writer access changed before continuation');
+      if (this.cancelledRuns.has(record.id)) throw new Error('Execution cancelled');
       if (record.title === 'New chat')
         this.store.update(record.id, { title: text.replace(/\s+/g, ' ').slice(0, 70) });
       if (text.startsWith('/')) await this.command(record, session, text);
@@ -399,12 +544,18 @@ export class AgentService {
               ? 'failed'
               : 'passed',
       });
-      if (last?.role === 'assistant' && (last.stopReason === 'aborted' || last.errorMessage))
+      if (last?.role === 'assistant' && (last.stopReason === 'aborted' || last.errorMessage)) {
         this.queues.pause(record.id, true);
+        if (last.stopReason !== 'aborted' && last.errorMessage && !this.errors.has(record.id))
+          this.waitForLimit(record, last.errorMessage, recoveryModel, actor, resumeQueue);
+      }
     } catch (error) {
       this.activity.update(record.id, runId, { status: 'failed' });
       this.queues.pause(record.id, true);
-      this.errors.set(record.id, error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      this.errors.set(record.id, message);
+      if (!text.startsWith('/'))
+        this.waitForLimit(record, message, recoveryModel, actor, resumeQueue);
     } finally {
       this.running.delete(record.id);
       this.tools.delete(record.id);
@@ -467,6 +618,8 @@ export class AgentService {
     this.activity.update(record.id, id, { status: 'passed' });
   }
   async abort(id: string) {
+    this.cancelledRuns.add(id);
+    this.clearRecovery(id);
     this.approvals.cancel(id);
     this.queues.pause(id, true);
     const pending = this.loading.get(id);
@@ -494,6 +647,7 @@ export class AgentService {
     );
   }
   async dispose(id: string, clearError = true) {
+    if (clearError) this.clearRecovery(id);
     this.approvals.cancel(id);
     const session = this.sessions.get(id);
     this.sessions.delete(id);
@@ -509,9 +663,11 @@ export class AgentService {
   }
   async shutdown() {
     this.closing = true;
+    for (const timer of this.recoveryTimers.values()) clearTimeout(timer);
+    this.recoveryTimers.clear();
     this.approvals.shutdown();
     await Promise.allSettled([...this.loading.values()]);
     await Promise.allSettled([...this.sessions.values()].map((s) => s.abort()));
-    await Promise.allSettled([...this.sessions.keys()].map((id) => this.dispose(id)));
+    await Promise.allSettled([...this.sessions.keys()].map((id) => this.dispose(id, false)));
   }
 }

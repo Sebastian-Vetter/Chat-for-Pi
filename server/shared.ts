@@ -537,6 +537,7 @@ export class SharedService {
           actorId: prompt.actorId,
         })),
         queuePaused: snapshot.queuePaused,
+        limitRecovery: snapshot.limitRecovery,
         queuesEnabled: this.agents.settings.read().queuesEnabled,
         busy: snapshot.busy,
         error: snapshot.error,
@@ -564,7 +565,12 @@ export class SharedService {
       else {
         if (this.agents.busy(share.id))
           throw new Error('Queues are disabled; wait for the current response');
-        void this.agents.prompt(this.store.get(share.id)!, text).catch(() => {});
+        void this.agents
+          .prompt(this.store.get(share.id)!, text, undefined, {
+            actorId: member.id,
+            actorGrant: member.grantId,
+          })
+          .catch(() => {});
       }
       return { ok: true };
     }

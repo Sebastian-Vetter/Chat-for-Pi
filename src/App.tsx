@@ -38,6 +38,7 @@ import WorkDock from './WorkDock';
 import { TypingIndicator, useSharedTyping } from './SharedTyping';
 import ConversationActions from './ConversationActions';
 import FileUpload from './FileUpload';
+import LimitRecovery from './LimitRecovery';
 import './productivity.css';
 import {
   useShared,
@@ -758,6 +759,11 @@ export default function App() {
               </div>
             )}
             <div className="composer-area">
+              <LimitRecovery
+                recovery={snapshot?.limitRecovery}
+                chatId={active ?? undefined}
+                queuesEnabled={queuesEnabled}
+              />
               {(error || snapshot?.error) && (
                 <div className="error-banner" role="alert">
                   {error || snapshot?.error}

@@ -1,3 +1,41 @@
+.limit-recovery {
+  border: 1px solid #ffffff16;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  color: #b6bcae;
+  background: #ffffff03;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.limit-recovery > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.limit-recovery strong {
+  font-weight: 500;
+}
+.limit-recovery p {
+  color: #939b89;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 7px 0;
+}
+.limit-countdown {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.limit-recovery-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.limit-recovery-actions button {
+  font-size: 11px;
+}
 .conversation-actions {
   display: flex;
   align-items: center;
