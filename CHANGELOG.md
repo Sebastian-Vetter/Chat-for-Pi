@@ -4,6 +4,17 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-11-30
+
+### Fixed
+
+- Bind delayed usage-limit continuation to the original conversation history fingerprint and session-file identity. Recheck before consuming the timer and after asynchronous session loading; missing, changed or replaced history cancels continuation and leaves the queue paused. A failure without usable history starts recovery paused; older saved timers lacking a checkpoint fail closed instead of starting in an empty context.
+- Pause recovery when a conversation is archived, including archived waits restored at startup and limits reached by already-running archived work. Retain the original due time, require an explicit enable after restoring the chat and reject queue resume while archived.
+
+### Tests
+
+- Verify archive/restore across restart, unchanged persisted SDK history, missing/changed in-memory or file-backed history, replaced session paths, legacy timers and history changes during asynchronous loading. Use generated local session fixtures, stub provider execution and simulated clocks. Recovery fingerprints and session paths remain private metadata, not transcript copies or shared snapshot fields.
+
 ## [1.12.0] - 2026-11-30
 
 ### Added

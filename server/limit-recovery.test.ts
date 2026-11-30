@@ -8,16 +8,24 @@ import { AgentService } from './agent.js';
 import { PromptQueues } from './queue.js';
 import { CONTINUE_PROMPT, LIMIT_WAIT_MS, isProviderLimit } from './limit-recovery.js';
 import { recoveryCountdown } from '../src/LimitRecovery.js';
+import { SessionManager } from '@earendil-works/pi-coding-agent';
 
 const flush = async () => {
   for (let i = 0; i < 20; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 };
-function session(agents: AgentService, id: string, failures = 1, thrown = false) {
+type StubMessage = { role: string; content: string; errorMessage?: string; stopReason?: string };
+function session(
+  agents: AgentService,
+  id: string,
+  failures = 1,
+  thrown = false,
+  history?: StubMessage[],
+) {
   (agents as unknown as { create: () => Promise<never> }).create = async () => {
     throw new Error('Test must not create a real provider session');
   };
   const calls: string[] = [],
-    messages: { role: string; content: string; errorMessage?: string; stopReason?: string }[] = [];
+    messages: StubMessage[] = history ?? [];
   const stub = {
     calls,
     messages,
@@ -156,7 +164,7 @@ test('recovery persists across restart, is consumed before execution and recheck
     store = new ChatStore(root),
     chat = store.create(root, true);
   let agents = new AgentService(store);
-  session(agents, chat.id);
+  const originalSession = session(agents, chat.id);
   try {
     agents.sharedWriterAllowed = () => true;
     await agents.prompt(chat, 'Writer task', undefined, {
@@ -171,7 +179,13 @@ test('recovery persists across restart, is consumed before execution and recheck
     agents.queues.pause(chat.id, true);
     await agents.shutdown();
     agents = new AgentService(new ChatStore(root));
-    const stub = session(agents, chat.id, 0);
+    const stub = session(
+      agents,
+      chat.id,
+      0,
+      false,
+      originalSession.messages.map((message) => ({ ...message })),
+    );
     agents.sharedWriterAllowed = (_id, actor, grant) => actor === 'writer' && grant === 'grant-v1';
     assert.deepEqual(agents.snapshot(chat).limitRecovery, initial);
     assert.deepEqual(Object.keys(agents.snapshot(chat).limitRecovery!).sort(), [
@@ -271,6 +285,195 @@ test('shared recovery rechecks access after asynchronous session loading and can
     assert.deepEqual(stub.calls, ['Writer task']);
     assert.equal(agents.snapshot(chat).limitRecovery, undefined);
     assert.match(agents.snapshot(chat).error!, /Writer access changed/);
+  } finally {
+    release?.();
+    await agents.shutdown();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('archiving pauses a recovery and restoring requires explicit re-enable, including across restart', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.UTC(2026, 0, 1) });
+  const root = mkdtempSync(join(tmpdir(), 'pi-chat-limit-archive-')),
+    store = new ChatStore(root),
+    chat = store.create(root);
+  let agents = new AgentService(store);
+  const original = session(agents, chat.id);
+  try {
+    await agents.prompt(chat, 'Original task');
+    const due = agents.snapshot(chat).limitRecovery!.retryAt;
+    agents.setArchived(chat, true);
+    assert.equal(agents.snapshot(chat).limitRecovery?.automatic, false);
+    assert.throws(() => agents.pauseQueue(chat, false), /Restore this archived chat/);
+    t.mock.timers.tick(LIMIT_WAIT_MS);
+    await flush();
+    assert.deepEqual(original.calls, ['Original task']);
+    // Older versions could persist an automatic timer on an archived record.
+    agents.queues.recovery(chat.id, { ...agents.queues.state(chat.id).recovery!, automatic: true });
+    await agents.shutdown();
+    const restoredStore = new ChatStore(root);
+    agents = new AgentService(restoredStore);
+    const restored = restoredStore.get(chat.id)!,
+      stub = session(
+        agents,
+        chat.id,
+        0,
+        false,
+        original.messages.map((message) => ({ ...message })),
+      );
+    assert.equal(agents.snapshot(restored).limitRecovery?.retryAt, due);
+    assert.equal(agents.snapshot(restored).limitRecovery?.automatic, false);
+    agents.setArchived(restored, false);
+    await flush();
+    assert.deepEqual(stub.calls, []);
+    agents.pauseQueue(restored, false);
+    t.mock.timers.tick(0);
+    await flush();
+    assert.deepEqual(stub.calls, [CONTINUE_PROMPT]);
+  } finally {
+    await agents.shutdown();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+for (const mutation of [
+  'changed-memory',
+  'missing-memory',
+  'legacy',
+  'changed-file',
+  'missing-file',
+  'replaced-file',
+  'unchanged-file',
+] as const)
+  test(`recovery checks ${mutation} history before invoking Pi`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.UTC(2026, 0, 1) });
+    const root = mkdtempSync(join(tmpdir(), 'pi-chat-limit-context-')),
+      store = new ChatStore(root),
+      chat = store.create(root),
+      agents = new AgentService(store);
+    const stub = session(agents, chat.id);
+    let manager: SessionManager | undefined;
+    try {
+      if (mutation.endsWith('file')) {
+        manager = SessionManager.create(root, join(root, 'history'));
+        manager.appendMessage({ role: 'user', content: 'Original task', timestamp: Date.now() });
+        manager.appendMessage({
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Partial response' }],
+          api: 'openai-responses',
+          provider: 'openai',
+          model: 'fixture',
+          stopReason: 'error',
+          errorMessage: 'usage limit',
+          timestamp: Date.now(),
+          usage: {
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: 0,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+          },
+        });
+        store.update(chat.id, { sessionFile: manager.getSessionFile()! });
+      }
+      await agents.prompt(chat, 'Original task');
+      assert.equal(agents.snapshot(chat).limitRecovery?.automatic, true);
+      if (mutation === 'changed-memory')
+        stub.messages.push({ role: 'user', content: 'Another task' });
+      if (mutation === 'missing-memory')
+        (agents as unknown as { sessions: Map<string, unknown> }).sessions.delete(chat.id);
+      if (mutation === 'legacy') {
+        const recovery = agents.queues.state(chat.id).recovery!;
+        agents.queues.recovery(chat.id, { ...recovery, checkpoint: undefined });
+      }
+      if (mutation === 'changed-file')
+        manager!.appendMessage({
+          role: 'user',
+          content: 'Externally changed history',
+          timestamp: Date.now(),
+        });
+      if (mutation === 'missing-file') rmSync(chat.sessionFile!);
+      if (mutation === 'replaced-file')
+        store.update(chat.id, { sessionFile: join(root, 'different.jsonl') });
+      t.mock.timers.tick(LIMIT_WAIT_MS);
+      await flush();
+      assert.equal(agents.snapshot(chat).limitRecovery, undefined);
+      if (mutation === 'unchanged-file') {
+        assert.deepEqual(stub.calls, ['Original task', CONTINUE_PROMPT]);
+        assert.equal(agents.snapshot(chat).error, undefined);
+      } else {
+        assert.deepEqual(stub.calls, ['Original task']);
+        assert.match(
+          agents.snapshot(chat).error!,
+          /original conversation history is missing or changed/,
+        );
+        assert.equal(agents.queues.state(chat.id).paused, true);
+      }
+    } finally {
+      await agents.shutdown();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+test('history is checked again after asynchronous session loading', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.UTC(2026, 0, 1) });
+  const root = mkdtempSync(join(tmpdir(), 'pi-chat-limit-context-race-')),
+    store = new ChatStore(root),
+    chat = store.create(root),
+    agents = new AgentService(store),
+    stub = session(agents, chat.id);
+  let release!: () => void;
+  try {
+    await agents.prompt(chat, 'Original task');
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    (agents as unknown as { session: () => Promise<unknown> }).session = async () => {
+      await gate;
+      return stub;
+    };
+    t.mock.timers.tick(LIMIT_WAIT_MS);
+    await flush();
+    assert.equal(agents.busy(chat.id), true);
+    stub.messages.push({ role: 'user', content: 'Replaced branch during loading' });
+    release();
+    await flush();
+    assert.deepEqual(stub.calls, ['Original task']);
+    assert.match(agents.snapshot(chat).error!, /original conversation history/);
+  } finally {
+    release?.();
+    await agents.shutdown();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a limit reached by already-running archived work creates only a paused timer', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.UTC(2026, 0, 1) });
+  const root = mkdtempSync(join(tmpdir(), 'pi-chat-limit-archive-race-')),
+    store = new ChatStore(root),
+    chat = store.create(root),
+    agents = new AgentService(store),
+    stub = session(agents, chat.id);
+  let release!: () => void;
+  try {
+    const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+      originalPrompt = stub.prompt;
+    stub.prompt = async (text) => {
+      await gate;
+      return originalPrompt(text);
+    };
+    const running = agents.prompt(chat, 'Original task');
+    await flush();
+    agents.setArchived(chat, true);
+    release();
+    await running;
+    assert.equal(agents.snapshot(chat).limitRecovery?.automatic, false);
+    t.mock.timers.tick(LIMIT_WAIT_MS);
+    await flush();
+    assert.deepEqual(stub.calls, ['Original task']);
   } finally {
     release?.();
     await agents.shutdown();

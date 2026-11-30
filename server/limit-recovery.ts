@@ -1,6 +1,10 @@
 export const LIMIT_WAIT_MS = 5 * 60 * 60 * 1000;
 export const CONTINUE_PROMPT =
   'Continue the interrupted task from the last completed point in this conversation. Review the existing messages, tool results and current workspace state first. Do not restart the original task or repeat completed actions. Preserve pending approvals and ask for clarification if the exact next step is uncertain.';
+export interface RecoveryCheckpoint {
+  historyHash: string;
+  sessionFile?: string;
+}
 export interface LimitRecovery {
   id: string;
   retryAt: string;
@@ -9,6 +13,7 @@ export interface LimitRecovery {
   model?: string;
   actorId?: string;
   actorGrant?: string;
+  checkpoint?: RecoveryCheckpoint;
 }
 export function isProviderLimit(error: string) {
   // Deliberately exclude context, billing/auth failures and local queue/tool errors.

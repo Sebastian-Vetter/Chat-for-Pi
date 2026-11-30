@@ -7,13 +7,14 @@ import {
   type AgentSession,
 } from '@earendil-works/pi-coding-agent';
 import { existsSync, mkdirSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   CONTINUE_PROMPT,
   LIMIT_WAIT_MS,
   isProviderLimit,
   publicRecovery,
   type LimitRecovery,
+  type RecoveryCheckpoint,
 } from './limit-recovery.js';
 import { join } from 'node:path';
 import type { ChatRecord, ChatStore } from './store.js';
@@ -131,6 +132,39 @@ export class AgentService {
     this.subagents = new Subagents(this.runtime, activity, (record) => this.publish(record));
     for (const record of this.store.list()) this.armRecovery(record);
   }
+  private recoveryCheckpoint(record: ChatRecord): RecoveryCheckpoint | undefined {
+    try {
+      const messages = record.sessionFile
+        ? existsSync(record.sessionFile)
+          ? SessionManager.open(record.sessionFile).buildSessionContext().messages
+          : undefined
+        : this.sessions.get(record.id)?.messages;
+      if (!messages?.some((message) => message.role === 'user')) return;
+      const hash = createHash('sha256');
+      for (const message of messages) hash.update(JSON.stringify(message)).update('\n');
+      return {
+        historyHash: hash.digest('hex'),
+        ...(record.sessionFile ? { sessionFile: record.sessionFile } : {}),
+      };
+    } catch {
+      return;
+    }
+  }
+  private checkpointMatches(record: ChatRecord, expected?: RecoveryCheckpoint) {
+    if (!expected) return false;
+    const current = this.recoveryCheckpoint(record);
+    return (
+      !!current &&
+      current.historyHash === expected.historyHash &&
+      current.sessionFile === expected.sessionFile
+    );
+  }
+  setArchived(record: ChatRecord, archived: boolean) {
+    this.store.update(record.id, { archived });
+    if (archived && this.queues.state(record.id).recovery) this.pauseQueue(record, true);
+    else this.publish(record);
+    return record;
+  }
   private clearRecovery(id: string) {
     clearTimeout(this.recoveryTimers.get(id));
     this.recoveryTimers.delete(id);
@@ -140,7 +174,12 @@ export class AgentService {
     clearTimeout(this.recoveryTimers.get(record.id));
     this.recoveryTimers.delete(record.id);
     const recovery = this.queues.state(record.id).recovery;
-    if (this.closing || !recovery?.automatic || !this.settings.read().queuesEnabled) return;
+    if (!recovery) return;
+    if (record.archived && recovery.automatic) {
+      this.queues.recovery(record.id, { ...recovery, automatic: false });
+      return;
+    }
+    if (this.closing || !recovery.automatic || !this.settings.read().queuesEnabled) return;
     const delay = Math.max(0, Date.parse(recovery.retryAt) - Date.now());
     if (!Number.isFinite(delay)) {
       this.clearRecovery(record.id);
@@ -175,6 +214,10 @@ export class AgentService {
       !this.settings.read().queuesEnabled
     )
       return;
+    if (record.archived) {
+      this.pauseQueue(record, true);
+      return;
+    }
     if (Date.parse(recovery.retryAt) > Date.now()) {
       this.armRecovery(record);
       return;
@@ -198,6 +241,16 @@ export class AgentService {
       this.publish(record);
       return;
     }
+    if (!this.checkpointMatches(record, recovery.checkpoint)) {
+      this.clearRecovery(record.id);
+      this.queues.pause(record.id, true);
+      this.errors.set(
+        record.id,
+        'Automatic continuation cancelled: original conversation history is missing or changed. Review the conversation before continuing manually.',
+      );
+      this.publish(record);
+      return;
+    }
     // Consume durably before invoking Pi: a crash never replays an accepted continuation.
     this.clearRecovery(record.id);
     this.queues.pause(record.id, !recovery.resumeQueue);
@@ -206,6 +259,7 @@ export class AgentService {
       CONTINUE_PROMPT,
       recovery.model,
       recovery.actorId ? { actorId: recovery.actorId, actorGrant: recovery.actorGrant } : undefined,
+      recovery.checkpoint,
     );
   }
   private waitForLimit(
@@ -222,10 +276,17 @@ export class AgentService {
       this.closing
     )
       return;
+    const checkpoint = this.recoveryCheckpoint(record);
+    if (!checkpoint)
+      this.errors.set(
+        record.id,
+        'Automatic continuation paused: original conversation history is unavailable. Review the conversation before continuing manually.',
+      );
     const recovery: LimitRecovery = {
       id: randomUUID(),
       retryAt: new Date(Date.now() + LIMIT_WAIT_MS).toISOString(),
-      automatic: this.settings.read().queuesEnabled,
+      automatic: this.settings.read().queuesEnabled && !record.archived && !!checkpoint,
+      checkpoint,
       resumeQueue,
       model,
       ...actor,
@@ -276,6 +337,8 @@ export class AgentService {
     this.drain(record);
   }
   pauseQueue(record: ChatRecord, paused: boolean) {
+    if (!paused && record.archived)
+      throw new Error('Restore this archived chat before resuming work');
     if (!paused && !this.settings.read().queuesEnabled)
       throw new Error('Prompt queues are disabled. Enable them in Settings first.');
     const recovery = this.queues.state(record.id).recovery;
@@ -503,6 +566,7 @@ export class AgentService {
     text: string,
     modelKey?: string,
     actor?: { actorId: string; actorGrant?: string },
+    checkpoint?: RecoveryCheckpoint,
   ) {
     if (this.closing) throw new Error('The server is shutting down');
     if (this.busy(record.id)) throw new Error('This chat is already running');
@@ -528,6 +592,10 @@ export class AgentService {
       if (actor && !this.sharedWriterAllowed?.(record.id, actor.actorId, actor.actorGrant))
         throw new Error('Writer access changed before continuation');
       if (this.cancelledRuns.has(record.id)) throw new Error('Execution cancelled');
+      if (checkpoint && (record.archived || !this.checkpointMatches(record, checkpoint)))
+        throw new Error(
+          'Automatic continuation cancelled: original conversation history is missing or changed, or the chat was archived',
+        );
       if (record.title === 'New chat')
         this.store.update(record.id, { title: text.replace(/\s+/g, ' ').slice(0, 70) });
       if (text.startsWith('/')) await this.command(record, session, text);

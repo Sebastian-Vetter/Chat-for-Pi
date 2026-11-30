@@ -385,8 +385,7 @@ app.patch('/api/chats/:id', (req, res) => {
       res.status(400).json({ error: 'archived must be a boolean and sent on its own' });
       return;
     }
-    const record = store.update(req.params.id, { archived: req.body.archived });
-    agents.publish(record);
+    const record = agents.setArchived(store.get(req.params.id)!, req.body.archived);
     res.json(record);
     return;
   }
