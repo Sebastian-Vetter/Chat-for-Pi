@@ -38,6 +38,17 @@ import WorkDock from './WorkDock';
 import { TypingIndicator, useSharedTyping } from './SharedTyping';
 import ConversationActions from './ConversationActions';
 import FileUpload from './FileUpload';
+import PromptAttachments, {
+  AttachFilesButton,
+  useFileDrop,
+  usePromptFiles,
+} from './PromptAttachments';
+import {
+  clearPromptFiles,
+  movePromptFiles,
+  promptWithFiles,
+  uploadPromptFiles,
+} from './prompt-files';
 import LimitRecovery from './LimitRecovery';
 import './productivity.css';
 import {
@@ -111,8 +122,13 @@ export default function App() {
   const [sidebar, setSidebar] = useState(initialNavigation.sidebarOpen);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const attachmentContext = active ?? 'new';
+  const contextRef = useRef(attachmentContext);
+  contextRef.current = attachmentContext;
+  const attachments = usePromptFiles(attachmentContext);
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(!!active);
+  const fileDrop = useFileDrop(attachmentContext, sending || loading, setError);
   const responseIndex =
     snapshot?.messages.findLastIndex((message) => message.role === 'assistant') ?? -1;
   const responseVersion =
@@ -276,6 +292,10 @@ export default function App() {
     if (!draft.trim() || submitting.current) return;
     ownedTyping.stop();
     const command = draft.trim();
+    if (attachments.length && command.startsWith('/')) {
+      setError('Use a regular prompt with attached files, not a slash command');
+      return;
+    }
     const localCommands: Record<string, () => void> = {
       '/help': () => setCommandsOpen(true),
       '/new': newChat,
@@ -301,22 +321,39 @@ export default function App() {
     setError('');
     scrollToLatest();
     const text = draft;
+    const files = [...attachments];
+    let fileContext = attachmentContext;
     try {
       let id = active;
       if (!id) {
         const chat = await api<Chat>('/chats', { method: 'POST', body: JSON.stringify({ cwd }) });
         id = chat.id;
-        setActive(id);
+        movePromptFiles(fileContext, id);
+        fileContext = id;
+        setChats((current) => [chat, ...current]);
+        if (contextRef.current === attachmentContext) setActive(id);
       }
+      const submittedText = promptWithFiles(text, files);
+      await uploadPromptFiles(fileContext, files, {
+        id,
+        remote: false,
+        shared: active ? currentChat?.shared : false,
+      });
       await api(`/chats/${id}/messages`, {
         method: 'POST',
         body: JSON.stringify({
-          text,
+          text: submittedText,
           enqueue: queuesEnabled && (!!snapshot?.busy || !!snapshot?.queue?.length),
           ...(model ? { model } : {}),
         }),
       });
-      setDraft('');
+      clearPromptFiles(
+        fileContext,
+        files.map((file) => file.id),
+      );
+      if (contextRef.current === fileContext)
+        setDraft((current) => (current === text ? '' : current));
+      else if (drafts.current[fileContext] === text) drafts.current[fileContext] = '';
       await refreshChats();
     } catch (e) {
       setError(errorText(e));
@@ -366,6 +403,7 @@ export default function App() {
       return;
     try {
       await api(`/chats/${chat.id}`, { method: 'DELETE', body: '{}' });
+      clearPromptFiles(chat.id);
       if (active === chat.id) newChat();
       await refreshChats();
     } catch (e) {
@@ -801,7 +839,8 @@ export default function App() {
                 <TypingIndicator people={ownedTyping.people} self={sharing.listing.owner.id} />
               )}
               <form
-                className={`composer ${busy ? 'composer-working' : ''}`}
+                className={`composer ${busy ? 'composer-working' : ''} ${fileDrop.dragging ? 'composer-file-drop' : ''}`}
+                {...fileDrop.handlers}
                 aria-label="Message composer"
                 aria-busy={busy}
                 onSubmit={(e) => void send(e)}
@@ -809,6 +848,10 @@ export default function App() {
                 <span className="sr-only" role="status">
                   {busy ? 'Pi is working.' : ''}
                 </span>
+                <PromptAttachments contextKey={attachmentContext} disabled={sending} />
+                {fileDrop.dragging && (
+                  <p className="file-drop-hint">Drop files to attach · upload only when you send</p>
+                )}
                 <textarea
                   ref={textarea}
                   aria-label="Message Pi"
@@ -852,6 +895,11 @@ export default function App() {
                     <ChevronDown size={12} />
                   </div>
                   <div className="composer-right">
+                    <AttachFilesButton
+                      contextKey={attachmentContext}
+                      disabled={loading || sending}
+                      error={setError}
+                    />
                     {!currentChat?.shared && (
                       <FileUpload
                         disabled={loading || sending || (!!active && !connected)}
@@ -867,6 +915,7 @@ export default function App() {
                             method: 'POST',
                             body: JSON.stringify({ cwd }),
                           });
+                          movePromptFiles(attachmentContext, chat.id);
                           setChats((current) => [chat, ...current]);
                           setActive(chat.id);
                           return { target: { id: chat.id, remote: false }, workspace: chat.cwd };

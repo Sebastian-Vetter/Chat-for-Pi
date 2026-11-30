@@ -1,3 +1,88 @@
+.composer-file-drop {
+  outline: 1px dashed #b5d7a588;
+  outline-offset: -3px;
+}
+.file-drop-hint {
+  color: #b5d7a5;
+  font-size: 12px;
+  margin: 8px 12px;
+}
+.prompt-attachments {
+  min-width: 0;
+  margin: 8px 10px 0;
+}
+.prompt-attachments ul {
+  max-height: 120px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.prompt-attachments li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid #ffffff18;
+  border-radius: 7px;
+  color: #b9c3b2;
+  background: #ffffff04;
+  font-size: 11px;
+}
+.prompt-file-name {
+  max-width: 170px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prompt-attachments small {
+  font-size: 10px;
+  color: #929e87;
+  white-space: nowrap;
+}
+.prompt-attachments li .icon-button {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.prompt-file-paths {
+  font-size: 10px;
+  color: #929e87;
+  margin-top: 6px;
+}
+.prompt-file-paths[open] {
+  max-height: 120px;
+  overflow: auto;
+}
+.prompt-file-paths summary {
+  cursor: pointer;
+}
+.prompt-file-paths code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+}
+.prompt-attachments p {
+  margin: 6px 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #85917e;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .prompt-file-name {
+    max-width: 120px;
+  }
+  .prompt-attachments li .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}
 .display-card {
   margin: 14px 0;
   padding: 14px 16px;

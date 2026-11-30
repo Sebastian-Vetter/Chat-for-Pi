@@ -4,6 +4,23 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-11-30
+
+### Added
+
+- Stage up to five files (8 MiB each) by dropping them on the composer or using the paperclip file picker, then send a regular prompt with their workspace-relative paths. Selection/drop alone does not upload, create a chat or call a provider. Expose removable chips and reviewable destination paths with keyboard access and bounded, scrollable touch layouts.
+- Upload sequential, create-only copies to unique `uploads/` paths before submitting the prompt in existing/new private chats and owned/joined shared Writer chats. Reuse scoped membership/file APIs and ordinary prompt queues/approvals; Readers cannot upload or submit prompts. This is file-tool context, not a native provider attachment API; format support depends on Pi's tools.
+- Retain per-conversation attachments in bounded browser-tab memory (10 conversations / 64 MiB total) with close/reload warnings. Preserve drafts and confirmed upload status after partial failures; manually resending does not repeat confirmed writes. Ambiguous uploads block retries until explicit inspection/removal/reattachment. Removing a chip does not delete a workspace copy, and accepted prompts clear only their own attachments while retaining newer typing.
+
+### Changed
+
+- Keep standalone destination-confirmed workspace uploads available under a separate upload-arrow button. Reject slash commands with attachments in regular chats; keep existing no-attachment commands unchanged.
+- Remove image generation from the planned scope; no image-provider integration or generation calls are included.
+
+### Tests
+
+- Verify filename/path and size/count bounds, conversation isolation and draft migration, desktop/mobile drag/drop and file selection, exact uploaded bytes and prompt paths, first-prompt uploads in new chats, failed prompts without duplicate uploads, ambiguous-network fail-closed behavior, newer text retention and shared Writer/Reader/revocation handling without provider calls.
+
 ## [1.12.2] - 2026-11-30
 
 ### Changed

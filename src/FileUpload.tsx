@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Paperclip, X } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import { documentRequest, type DocumentTarget } from './document-files';
 import DisplayCard from './DisplayCard';
 
@@ -110,7 +110,7 @@ export default function FileUpload({
         disabled={disabled || busy}
         onClick={() => void open()}
       >
-        <Paperclip size={16} aria-hidden="true" />
+        <Upload size={16} aria-hidden="true" />
       </button>
       {!location && error && (
         <span role="alert" className="document-error">
