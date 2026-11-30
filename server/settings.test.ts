@@ -64,6 +64,10 @@ test('disabling queues keeps active work running, blocks enqueue/resume/drain an
       messages.push({ role: 'assistant', content: 'Done', stopReason: 'stop' });
     },
   });
+  (agents as unknown as { connectionRevisions: Map<string, number> }).connectionRevisions.set(
+    a.id,
+    0,
+  );
   try {
     const current = agents.prompt(a, 'current');
     await waitFor(() => started.includes('current'));

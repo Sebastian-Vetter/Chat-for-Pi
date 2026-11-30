@@ -4,6 +4,67 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-30
+
+### Added
+
+- Explicit local Word (.docx) export from the current Markdown/text editor, including unsaved drafts and Reader-accessible received documents. Capture text at click time, keep subsequent typing intact and leave workspace files, card hashes and draft save state unchanged. Lazy-load conversion code on demand.
+- Convert common Markdown headings, emphasis, code, lists, quotes and GFM tables into declarative OOXML; preserve plain text literally. Use image placeholders, omit raw HTML, keep links as plain text, and sanitize download filenames. Word import and layout-perfect round-tripping remain outside this release.
+
+### Security
+
+- Generate downloads in the browser without document uploads, automatic file writes, macro/object parts, embedded remote images or external relationships. Enforce UTF-8/XML validity, source/output size, AST depth/node, paragraph/run and table bounds; retain drafts on conversion failure. Keep the authenticated endpoint CSP unchanged.
+
+### Tests
+
+- Inspect generated ZIP/OOXML for formatting, literal text, safe content, numbering, metadata, absence of active/external parts and input/complexity limits. Cover desktop/mobile click-time snapshots, typing during module loading, errors without draft loss, shared Reader export, no writes/remote fetches and production downloads through the authenticated endpoint CSP. No live providers or desktop Word application tests.
+
+## [1.6.0] - 2026-11-30
+
+### Added
+
+- Native `propose_document_edit` tool creates persistent, version-bound Markdown/text edit proposals without writing files. `show_file` now returns its SHA-256 to Pi for proposal creation. Preserve BOM/CRLF, reject unchanged/stale proposals, and bound combined captured/replacement text to 20,000 characters.
+- Compact desktop/mobile review dialogs show complete before/after text with a bounded changed-block highlight. Apply only on an explicit human action; reread/compare the captured source before the existing hash-checked queued save. Keep files unchanged on dismissal and retain open editor drafts.
+
+### Security
+
+- Require fresh owner approval before publishing captured source in shared proposals. Readers remain review-only; permission changes during checks and queued writes fail closed. Validate artifact/tool-kind associations and exclude failed tool results from proposal rendering. Ordinary AI file/shell approval policy is unchanged; proposal review is optional, not a sandbox or a universal write gate.
+
+### Tests
+
+- Cover provider-free proposal persistence, version checks, unchanged/invalid/binary/escaping input, BOM/CRLF, shared approval/rejection/cancellation and source changes while awaiting approval. Add desktop/mobile tests for review-only dismissal, explicit single apply, stale versions, write-time races and role revocation during an in-flight source check.
+
+## [1.5.0] - 2026-11-30
+
+### Added
+
+- Quiet Markdown/UTF-8 text editing in chat artifact popups and shared Files, with Write/Preview, compact formatting, undo/redo, keyboard shortcuts, explicit hash-checked saves and save-as for content cards. Preserve CRLF line endings and UTF-8 BOMs; keep editing limited to 200 KB without executing HTML or loading external Markdown images.
+- Bounded browser-tab-only draft recovery, reload/close warnings, draft downloads and side-by-side comparison when a file changes externally. Never automatically replace unsaved text, including typing during an in-flight save or reload. Word/PDF conversion, AI edit proposals and image generation remain planned.
+
+### Security
+
+- Serialize document saves with the native Pi per-file mutation queue, retain canonical-root/symlink and stale-hash checks, and recheck remote writer grants after waiting. Readers remain read-only; role changes preserve local drafts without granting write access. Private document writes require bounded canonical base64 UTF-8 and an explicit current hash (or null for a new file).
+
+### Tests
+
+- Cover text validation, path confinement, stale writes behind SDK mutations, queued writer revocation, bounded drafts and Markdown formatting. Add desktop/mobile browser coverage for editing, save-as, recovery, conflict comparison, downloads, Reader/Writer changes and typing during delayed save/reload responses. Retain safe preview fallback for content containing NUL bytes.
+
+## [1.4.0] - 2026-11-30
+
+### Added
+
+- AI `show_content` and `show_file` tools create persistent, compact chat artifacts with explicit popup previews. Render formatted Markdown/tables, plain code, workspace text and raster images; other files remain download-only. Reuse scoped file reads and hash checks across private and shared conversations, without automatically opening dialogs or loading external Markdown images.
+- A quiet, expandable Settings Connections section configures owner-managed native Pi MCP servers over stdio or streamable HTTP, with deferred tool discovery and resource tools. Configuration is private, revision-checked, disabled by default and separate from CLI/project configuration. Document environment-based credentials, deployment requirements and the boundaries of the initial feature.
+
+### Security
+
+- MCP tool/resource calls always require one-shot approval, including tools claiming read-only hints. Shared conversations cannot use owner connectors. Configuration changes invalidate pending/future old-configuration calls, close idle connections and clean up running-session connections after settlement without replaying side effects. Close native extension resources on conversation deletion and shutdown.
+- Validate persisted display metadata, workspace-relative file paths, bounded content, hashes and raster-image signatures; never execute file HTML/SVG or raw Markdown HTML. File publication to shared readers requires owner approval. Permit local blob image previews in the authenticated endpoint CSP while retaining existing script/Host/Origin restrictions.
+
+### Tests
+
+- Cover artifact persistence, malformed/escaping paths, shared disclosure approval, private connector settings, credential/config rejection and native MCP discovery/calls/resources/revocation/cleanup with a provider-free protocol fixture. Add desktop/mobile browser tests for preview safety, images, downloads, stale files and confirmed connection settings. Rich Word/PDF editing, AI image generation, interactive MCP OAuth and MCP Apps remain outside this release.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

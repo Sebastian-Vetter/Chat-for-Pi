@@ -111,6 +111,10 @@ test('each conversation runs its own queue sequentially while other sessions run
     const internals = agents as unknown as { sessions: Map<string, unknown> };
     internals.sessions.set(a.id, fakeSession());
     internals.sessions.set(b.id, fakeSession());
+    const revisions = (agents as unknown as { connectionRevisions: Map<string, number> })
+      .connectionRevisions;
+    revisions.set(a.id, 0);
+    revisions.set(b.id, 0);
     const first = agents.prompt(a, 'A1');
     agents.enqueue(a, 'A2');
     agents.enqueue(b, 'B1');

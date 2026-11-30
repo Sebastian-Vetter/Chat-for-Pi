@@ -2,6 +2,7 @@ import express from 'express';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { SharedService, type SharedRole } from './shared.js';
+import { writeDocumentFile } from './document-files.js';
 import { lanAddresses, parseInvite, remoteCall, SharedNetwork } from './shared-network.js';
 
 export function sharedRoutes(shared: SharedService, network: SharedNetwork) {
@@ -145,7 +146,7 @@ export function sharedRoutes(shared: SharedService, network: SharedNetwork) {
       if (operation === 'list') return files.list(path ?? '');
       if (typeof path !== 'string') throw new Error('Choose a file');
       if (operation === 'read') return files.read(path);
-      if (operation === 'write') return files.write(path, data, hash);
+      if (operation === 'write') return writeDocumentFile(files, path, data, hash);
       if (operation === 'remove') return files.remove(path, hash);
       throw new Error('Unsupported file operation');
     }),

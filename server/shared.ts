@@ -6,6 +6,7 @@ import type { ChatStore } from './store.js';
 import { InstallationIdentity, proof, validPeer, type PeerIdentity } from './shared-identity.js';
 import { digest, emptyProject, overlaps, SharedFiles } from './shared-files.js';
 import { SharedTyping, type TypingPerson } from './shared-typing.js';
+import { writeDocumentFile } from './document-files.js';
 
 export type SharedRole = 'reader' | 'writer';
 interface Member extends PeerIdentity {
@@ -570,7 +571,11 @@ export class SharedService {
     if (request.operation === 'write') {
       if (typeof data.path !== 'string' || typeof data.data !== 'string')
         throw new Error('Invalid file');
-      return this.files(share.id).write(data.path, data.data, data.hash);
+      const grant = member.grantId;
+      return writeDocumentFile(this.files(share.id), data.path, data.data, data.hash, () => {
+        if (!this.store.get(share.id)?.shared || !this.canWrite(share.id, member.id, grant))
+          throw new Error('Writer access changed before file save');
+      });
     }
     if (request.operation === 'remove') {
       if (typeof data.path !== 'string') throw new Error('Choose a file');

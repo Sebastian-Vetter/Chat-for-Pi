@@ -9,6 +9,7 @@ import { SharedService, invitationMessage, type SharedInvite } from './shared.js
 import { SharedNetwork, parseInvite, remoteCall } from './shared-network.js';
 import { SharedFiles, MAX_SHARED_FILE } from './shared-files.js';
 import https from 'node:https';
+import { withFileMutationQueue } from '@earendil-works/pi-coding-agent';
 
 function fixture(root: string, name: string) {
   const store = new ChatStore(join(root, name));
@@ -129,7 +130,7 @@ test('reader/writer authorization, proof binding, queue attribution, role revoca
     const tampered = writer.shared.signed(chat.id, writerToken, 'snapshot', {});
     tampered.payload = tampered.payload.replace('snapshot', 'message');
     assert.throws(() => owner.shared.rpc(tampered, writerToken), /proof/);
-    rpc(writer, writerToken, 'write', {
+    await rpc(writer, writerToken, 'write', {
       path: 'src/hello.txt',
       data: Buffer.from('hello').toString('base64'),
       hash: null,
@@ -141,8 +142,10 @@ test('reader/writer authorization, proof binding, queue attribution, role revoca
       ).toString(),
       'hello',
     );
-    assert.throws(
-      () => rpc(writer, writerToken, 'write', { path: 'src/hello.txt', data: '', hash: null }),
+    await assert.rejects(
+      Promise.resolve(
+        rpc(writer, writerToken, 'write', { path: 'src/hello.txt', data: '', hash: null }),
+      ),
       /changed/,
     );
     owner.agents.pauseQueue(chat, true);
@@ -378,3 +381,55 @@ test('LAN gateway uses pinned TLS and scoped signed invitations, never exposes t
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+for (const change of ['role revoked', 'session deleted'])
+  test(`queued shared file saves fail after ${change} while waiting for an SDK mutation`, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pi-chat-document-grant-'));
+    const owner = fixture(root, 'Owner'),
+      writer = fixture(root, 'Writer');
+    let release = () => {};
+    try {
+      const chat = owner.shared.create(join(root, 'project'), 'Documents', true);
+      owner.shared.access(chat.id, true);
+      const invitation = owner.shared.invitation(chat.id, 'writer');
+      const joined = owner.shared.rpc(
+        writer.shared.signed(chat.id, invitation, 'join', {}),
+        invitation,
+      ) as { token: string };
+      const file = owner.shared
+        .files(chat.id)
+        .write('notes.md', Buffer.from('Original').toString('base64'), null);
+      let entered!: () => void;
+      const inside = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const lock = withFileMutationQueue(join(chat.cwd, 'notes.md'), async () => {
+        entered();
+        await hold;
+      });
+      await inside;
+      const pending = owner.shared.rpc(
+        writer.shared.signed(chat.id, joined.token, 'write', {
+          path: 'notes.md',
+          data: Buffer.from('Writer edit').toString('base64'),
+          hash: file.hash,
+        }),
+        joined.token,
+      );
+      const rejected = assert.rejects(Promise.resolve(pending), /Writer access changed/);
+      if (change === 'role revoked')
+        owner.shared.member(chat.id, writer.shared.identity.public().id, 'reader');
+      else owner.store.delete(chat.id);
+      release();
+      await lock;
+      await rejected;
+      assert.equal(readFileSync(join(chat.cwd, 'notes.md'), 'utf8'), 'Original');
+    } finally {
+      release();
+      await Promise.all([owner.agents.shutdown(), writer.agents.shutdown()]);
+      rmSync(root, { recursive: true, force: true });
+    }
+  });

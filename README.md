@@ -278,6 +278,64 @@ Click **Tools** in the header (⌘⇧E on Mac):
 
 The AGENTS.md section in the left sidebar uses Pi's own context discovery, including global, parent, and workspace instructions and Pi's fallback filenames. For active Pi sessions, the viewer shows the instructions actually loaded by that session; later edits on disk may differ until it reloads. Inactive sessions show discovery from disk. The context meter is an SDK estimate, not a billing token counter; a saved estimate is marked as such after restart.
 
+## AI display tools and MCP connections
+
+Pi can use **`show_content`** to create persistent Markdown/table/code cards and **`show_file`** to show existing workspace files directly in chat. Click **Open preview** for a quiet, keyboard-accessible popup. Markdown/text and PNG/JPEG/GIF/WebP images preview locally; other formats (including PDF/Word/SVG/HTML) remain download-only. No automatic popups, scripts or external Markdown image loads. File cards reference workspace-relative paths plus a content hash: changed files cannot replace that version on first load. Reopening may use the already-loaded preview; ask Pi for a new card to see updates. Revocation blocks new reads, but cannot recall content already received. Files are read only on demand, up to 8 MiB; text previews are limited to 200 KB. Cards survive session reload through Pi's persisted tool results. Markdown and UTF-8 text now have the editor described below. Word export is available below; Word import, PDF tooling and image generation remain planned.
+
+Private conversations and owned/joined shared projects use the same cards. Shared reads use the existing scoped membership gateway; publishing a file card in a shared conversation requires an explicit owner approval. Existing shared Reader/Writer file permissions remain enforced. Workspace confinement applies to the display/file APIs, **not** to trusted Pi shell/tools.
+
+### Markdown and text documents
+
+Open a text file card or a file in shared **Files**, then switch between **Write** and **Preview**. Markdown has a compact **Format** menu for bold, italic, headings, lists, links, code and tables; undo/redo and Ctrl/⌘-B/I/Z are available in the text area. **Save file** (Ctrl/⌘-S) writes only after an explicit action. Content cards can be edited and saved to a **new workspace-relative file path** without overwriting an existing file. Editable documents must be UTF-8 without NUL bytes, up to 200 KB. Existing CRLF line endings and UTF-8 BOMs are preserved; binary and larger files remain download-only.
+
+Unsaved drafts are kept only in this browser tab's memory (at most 10 drafts and one million combined text/base characters), not in local storage or on the server. Closing asks before leaving unsaved text; reopening offers **Restore draft**. Reloading/closing the tab warns while retained drafts exist, but proceeding loses them. Use **Download draft** for a durable copy. Drafts are not automatically sent to Pi or an external service.
+
+An open existing file is checked for changes every five seconds while the page is visible, or with **Check for changes**. External changes never replace your text automatically: saving is blocked, and **Compare with current file** shows both versions. Download/copy your draft, use **Load current file** with confirmation, and merge manually. Loading will not replace text typed while that request was in flight; saving preserves typing made after the submitted snapshot. Saves check the original hash and use Pi's per-file mutation queue to avoid overwriting queued SDK writes. There is no force-overwrite button or automatic retry. Trusted shell commands and other local programs are not isolated by this queue.
+
+Shared Readers can view/download; Writers can edit/save within their project. Revocation removes editing controls without replacing the local text, and queued remote saves recheck the writer grant immediately before writing. Human editor saves are explicit user actions; AI file tools retain their existing approval policy. Editing does not rewrite the historical card's hash: after a reload, ask Pi for a fresh card if the original version has changed. This is a Markdown/text editor, not a Word layout editor or PDF editor.
+
+### Word export
+
+Click **Export Word (.docx)** below the document editor to download a Word document from the current text, including unsaved edits. Conversion runs locally in your browser after you click; it does not upload the document, write workspace files, change the file/card hash, or mark the draft saved. Typing during conversion stays in the editor; the download uses the text captured at click time. Shared Readers may export text they have already received, without gaining write access. The conversion code is loaded from this app only on first use, not from a third-party conversion service.
+
+Markdown exports preserve common headings, emphasis/strikethrough, code, ordered/bullet/task lists, blockquote indentation and GFM tables. Plain-text files stay literal. Link labels/addresses are ordinary text, with no external hyperlink relationships; images become alt-text placeholders without being fetched or embedded. Raw HTML is omitted, while HTML inside code blocks remains escaped literal text. Footnotes are simple labeled paragraphs, not native Word reference objects. Generated documents contain no macros, embedded objects or external image/template relationships. This is a content conversion, **not** layout-perfect Word round-tripping, and existing `.docx` files are still download-only in the viewer.
+
+Export requires valid UTF-8/XML text up to 200 KB and rejects unsupported control characters or excessive complexity without losing the editor text. Limits include 10,000 Markdown nodes / 32 nesting levels, 5,000 paragraphs, 20,000 text runs, 2,000 cells per table / 30 columns, and an 8 MiB output cap. Filenames are sanitized and only use the document's leaf name, not its workspace path. Generated OOXML contents and browser downloads are tested; appearance in individual Word/LibreOffice versions still needs manual checking. Word import, PDF viewing/export and image creation remain separate planned phases.
+
+### AI document-edit proposals
+
+Ask Pi to **propose document changes for review** rather than applying them directly. The `propose_document_edit` tool captures a small UTF-8 text file and a complete replacement in a persistent **Edit proposal** card; it never writes the file. Pi first reads the document and obtains the current SHA-256 from `show_file`. Proposals require that hash, reject stale source versions and are limited to 20,000 combined before/after characters. Existing BOM/CRLF conventions are preserved. Shared publication requires a fresh owner approval because the card includes the captured source text.
+
+Click **Review changes** to compare the captured file with the proposed replacement. A bounded line comparison highlights the changed block between common leading/trailing lines; it is not a semantic or minimal multi-hunk diff. **Keep file unchanged** closes without writing. **Apply proposal** is an explicit human action: it rereads the source, checks the captured content/hash, then saves with the existing hash-checked mutation queue. Changes between the check and write are rejected. Readers can review, but only the owner or a current shared Writer can apply. Permission changes during the check and while waiting to write fail closed. No automatic merging, retries or force overwrite.
+
+Applying does not discard open editor drafts or rewrite the historical proposal. Draft editors detect the external file change on their next check. An applied proposal is disabled in the current view; after a reload, stale hashes still prevent reapplying an old replacement. If a request fails after the server accepted it, check the actual file before trying again. Ordinary AI `write`/`edit`/shell tools retain their existing permissions and approval policy: this optional proposal workflow does **not** globally require review for every AI edit.
+
+### MCP connections
+
+Under **Settings → Connections · MCP servers**, configure explicitly trusted servers as JSON:
+
+```json
+{
+  "docs": {
+    "url": "https://example.com/mcp",
+    "enabled": false,
+    "description": "Search product documentation",
+    "headers": { "Authorization": "Bearer ${DOCS_TOKEN}" }
+  },
+  "local-tools": {
+    "command": "node",
+    "args": ["/absolute/path/to/installed-mcp-server.mjs"],
+    "enabled": false
+  }
+}
+```
+
+Replace the example address/path with a real trusted server and explicitly set `enabled: true`, then confirm Save. Both streamable HTTP and stdio use Pi's native MCP extension. The AI discovers tools through native `tool_search`, plus native resource tools. **Every MCP tool/resource call requires one-shot approval**, regardless of server-provided read-only hints or the conversation's ordinary approval mode. MCP connections are loaded only in private conversations, not shared conversations. This is not credential isolation from trusted shared Pi shell/tools, which still run with the host account's permissions.
+
+Configuration is kept privately in the application's data directory (`connections.json`), separate from CLI/project `mcp.json`; those files and arbitrary TUI extensions are not automatically loaded. Saving does not contact/install servers. Enabled connectors initialize on the next private prompt. Local stdio programs then run with the server account's permissions and may act at startup: review them first; this is not a sandbox. Use one executable and an args array, not shell setup commands. Arguments must not contain credentials. HTTP requires HTTPS except loopback, without URL credentials/query/fragment; `headers`/`env` accept environment references, not literal secrets or `!commands`. Provision those variables in the backend service environment. No connector is enabled by default.
+
+Configuration saves check revisions and preserve invalid/stale drafts. Changes close idle session connections; accepted running work is not interrupted, but further old-configuration calls (including ones waiting for approval) fail closed. Running sessions are cleaned up when settled and recreated on the next prompt. Stdio/HTTP connections are also closed on conversation deletion and backend shutdown. Tool-registration counts are **not** health checks; unavailable/auth-required servers may offer no tools. Inspect private backend/MCP logs if needed. Interactive OAuth sign-in, MCP Apps, provider-specific connector wizards and unrestricted HTML previews are not included. No real external account/provider is contacted by the automated connector tests.
+
 ## Optional server endpoint
 
 Pi, projects and history can run on a dedicated server behind an authenticated HTTPS owner endpoint. This is an opt-in deployment, **not a relay/sync for laptop data** and not an Internet exposure of the LAN gateway. The installation token grants full owner access, not Reader/Writer permission.

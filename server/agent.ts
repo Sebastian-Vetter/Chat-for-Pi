@@ -16,12 +16,16 @@ import { AppSettings } from './settings.js';
 import { Subagents } from './subagents.js';
 import { Approvals } from './approvals.js';
 import { approvedTools, planTool } from './work-tools.js';
+import { displayTools } from './display-tools.js';
+import { Connections } from './connections.js';
+import { displayArtifact, type DisplayArtifact } from '../src/artifact-types.js';
 
 export interface DisplayMessage {
   role: string;
   text: string;
   toolName?: string;
   isError?: boolean;
+  artifact?: DisplayArtifact;
 }
 export function displayMessages(
   messages: readonly unknown[],
@@ -34,8 +38,16 @@ export function displayMessages(
       toolName?: string;
       isError?: boolean;
       errorMessage?: string;
+      details?: { artifact?: unknown };
     };
     if (!['user', 'assistant', 'toolResult'].includes(message.role)) return [];
+    const artifact = displayArtifact(message.details?.artifact);
+    const artifactTool =
+      artifact?.kind === 'document-edit'
+        ? 'propose_document_edit'
+        : artifact?.kind === 'file'
+          ? 'show_file'
+          : 'show_content';
     const text =
       typeof message.content === 'string'
         ? message.content
@@ -50,6 +62,13 @@ export function displayMessages(
             text: text || message.errorMessage || '',
             toolName: message.toolName,
             isError: message.isError || !!message.errorMessage,
+            ...(!message.isError &&
+            !message.errorMessage &&
+            artifact &&
+            message.role === 'toolResult' &&
+            message.toolName === artifactTool
+              ? { artifact }
+              : {}),
           },
         ]
       : [];
@@ -66,6 +85,8 @@ export class AgentService {
   private globalListeners = new Set<(summary: unknown) => void>();
   private summaries = new Map<string, string>();
   private closing = false;
+  private connectionRevisions = new Map<string, number>();
+  readonly connections: Connections;
   readonly queues: PromptQueues;
   readonly settings: AppSettings;
   sharedWriterAllowed?: (id: string, actorId: string, grant?: string) => boolean;
@@ -75,6 +96,7 @@ export class AgentService {
     private store: ChatStore,
     readonly activity = new ActivityLog(join(store.directory, 'activity')),
   ) {
+    this.connections = new Connections(store.directory);
     this.queues = new PromptQueues(join(store.directory, 'queues'));
     this.settings = new AppSettings(join(store.directory, 'settings.json'));
     this.approvals = new Approvals(
@@ -221,7 +243,13 @@ export class AgentService {
   }
   private async session(record: ChatRecord): Promise<AgentSession> {
     const cached = this.sessions.get(record.id);
-    if (cached) return cached;
+    if (
+      cached &&
+      (record.shared ||
+        this.connectionRevisions.get(record.id) === this.connections.read().revision)
+    )
+      return cached;
+    if (cached) await this.dispose(record.id, false);
     const pending = this.loading.get(record.id);
     if (pending) return pending;
     const promise = this.create(record);
@@ -239,7 +267,8 @@ export class AgentService {
       record.sessionFile && existsSync(record.sessionFile)
         ? SessionManager.open(record.sessionFile)
         : SessionManager.create(record.cwd, sessionDir);
-    // TUI extensions require interactive UI bindings; do not execute them in this web host.
+    const connectionRevision = this.connections.read().revision;
+    // Only the explicitly supplied headless MCP factories are loaded; never discovered TUI extensions.
     const resourceLoader = new DefaultResourceLoader({
       cwd: record.cwd,
       agentDir: getAgentDir(),
@@ -247,6 +276,7 @@ export class AgentService {
       noSkills: true,
       noPromptTemplates: true,
       noThemes: true,
+      extensionFactories: this.connections.extensions(record, this.approvals),
     });
     await resourceLoader.reload();
     const { session } = await createAgentSession({
@@ -254,9 +284,28 @@ export class AgentService {
       sessionManager,
       resourceLoader,
       modelRuntime: await this.runtime,
-      tools: ['read', 'grep', 'find', 'ls', 'bash', 'powershell', 'edit', 'write', 'update_plan'],
+      tools: [
+        'read',
+        'grep',
+        'find',
+        'ls',
+        'bash',
+        'powershell',
+        'edit',
+        'write',
+        'update_plan',
+        'show_file',
+        'show_content',
+        'propose_document_edit',
+        'tool_search',
+        'mcp__*',
+        'list_mcp_resources',
+        'list_mcp_resource_templates',
+        'read_mcp_resource',
+      ],
       customTools: [
         ...approvedTools(record, this.approvals),
+        ...displayTools(record, this.approvals),
         planTool(record, this.store, () => this.publish(record)),
         this.subagents.tool(record, () => this.sessions.get(record.id)),
       ],
@@ -268,6 +317,13 @@ export class AgentService {
         .concat(record.subagentsEnabled ? ['subagent'] : []),
     );
     this.sessions.set(record.id, session);
+    this.connectionRevisions.set(record.id, connectionRevision);
+    try {
+      await session.bindExtensions({ mode: 'print' });
+    } catch (error) {
+      await this.dispose(record.id, false);
+      throw error;
+    }
     if (session.sessionFile) this.store.update(record.id, { sessionFile: session.sessionFile });
     session.subscribe((event) => {
       if (event.type === 'tool_execution_start') {
@@ -359,6 +415,12 @@ export class AgentService {
           ? `${session.model.provider}/${session.model.id}`
           : record.modelName,
       });
+      if (
+        !record.shared &&
+        this.connectionRevisions.has(record.id) &&
+        this.connectionRevisions.get(record.id) !== this.connections.read().revision
+      )
+        await this.dispose(record.id, false);
       this.publish(record);
       queueMicrotask(() => this.drain(record));
     }
@@ -413,17 +475,43 @@ export class AgentService {
     const record = this.store.get(id);
     if (record) this.publish(record);
   }
-  dispose(id: string) {
+  connectionTools() {
+    return [...this.sessions.entries()]
+      .filter(([id]) => !this.store.get(id)?.shared)
+      .map(([id, session]) => ({
+        chatId: id,
+        tools: session
+          .getAllTools()
+          .filter((tool) => tool.name.startsWith('mcp__'))
+          .map((tool) => tool.name),
+      }));
+  }
+  async refreshConnections() {
+    await Promise.all(
+      [...this.sessions.keys()]
+        .filter((id) => !this.busy(id) && !this.store.get(id)?.shared)
+        .map((id) => this.dispose(id, false)),
+    );
+  }
+  async dispose(id: string, clearError = true) {
     this.approvals.cancel(id);
-    this.sessions.get(id)?.dispose();
+    const session = this.sessions.get(id);
     this.sessions.delete(id);
-    this.errors.delete(id);
+    this.connectionRevisions.delete(id);
+    if (clearError) this.errors.delete(id);
+    if (session) {
+      try {
+        await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+      } finally {
+        session.dispose();
+      }
+    }
   }
   async shutdown() {
     this.closing = true;
     this.approvals.shutdown();
     await Promise.allSettled([...this.loading.values()]);
     await Promise.allSettled([...this.sessions.values()].map((s) => s.abort()));
-    for (const session of this.sessions.values()) session.dispose();
+    await Promise.allSettled([...this.sessions.keys()].map((id) => this.dispose(id)));
   }
 }

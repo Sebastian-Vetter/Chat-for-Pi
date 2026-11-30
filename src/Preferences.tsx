@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Music2, Play, Settings, X } from 'lucide-react';
 import { api, type QueueSettings } from './api';
 import ServerEndpoint from './ServerEndpoint';
+import Connections from './Connections';
 export const soundPresets = [
   { id: 'arrival', name: 'EV arrival' },
   { id: 'success', name: 'EV success' },
@@ -174,6 +175,7 @@ export default function SettingsDialog({
         Updates & releases
       </button>
       <ServerEndpoint />
+      <Connections />
       <div className="setting-row">
         <div>
           <strong>Prompt queues</strong>

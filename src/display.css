@@ -1,0 +1,226 @@
+.display-card {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  background: #ffffff03;
+  min-width: 0;
+}
+.display-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #bec0ba;
+}
+.display-card-heading strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 500;
+}
+.display-card-heading > span {
+  font-size: 10px;
+  color: #81847c;
+}
+.display-card > p,
+.display-card-excerpt {
+  margin: 9px 0 12px;
+  font-size: 12px;
+  color: #969990;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.workspace-dialog.display-dialog {
+  width: min(950px, calc(100vw - 32px));
+  max-width: 950px;
+  max-height: calc(100dvh - 32px);
+}
+.display-dialog h2 {
+  overflow-wrap: anywhere;
+}
+.display-preview {
+  overflow: auto;
+  max-height: 65dvh;
+  min-width: 0;
+  line-height: 1.7;
+  font-size: 14px;
+  padding: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+.display-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 60dvh;
+  object-fit: contain;
+}
+.display-preview pre {
+  overflow: auto;
+  white-space: pre;
+  font-size: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #ffffff05;
+}
+.display-preview table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.display-preview th,
+.display-preview td {
+  padding: 7px 12px;
+  border: 1px solid #ffffff18;
+  text-align: left;
+}
+.display-preview a {
+  color: #b5d7a5;
+}
+.document-editor {
+  min-width: 0;
+}
+.document-toolbar,
+.document-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.document-toolbar > [role='status'] {
+  margin-left: auto;
+  color: #94988d;
+  font-size: 11px;
+}
+.document-toolbar [role='group'] {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.document-toolbar button[aria-pressed='true'] {
+  border-color: #b5d7a54a;
+  color: #c1d4b6;
+}
+.document-format {
+  font-size: 12px;
+}
+.document-format summary,
+.document-notice summary {
+  cursor: pointer;
+  color: #aeb6a3;
+}
+.document-format [role='group'] {
+  margin-top: 8px;
+}
+.document-editor .document-input {
+  display: block;
+  width: 100%;
+  height: 38dvh;
+  min-height: 180px;
+  max-height: 55dvh;
+  resize: vertical;
+  padding: 14px;
+  border: 1px solid #ffffff15;
+  border-radius: 9px;
+  background: #ffffff03;
+  color: #d3d5cd;
+  font:
+    13px/1.7 ui-monospace,
+    monospace;
+  tab-size: 2;
+}
+.document-editor .document-preview {
+  min-height: 180px;
+  max-height: 44dvh;
+}
+.document-editor .document-hint {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #838879;
+  margin: 8px 0;
+}
+.document-notice {
+  border: 1px solid #b8aa6a40;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-size: 12px;
+  color: #b9b59f;
+}
+.document-notice button {
+  margin: 5px 8px 0 0;
+}
+.document-notice p {
+  margin: 0 0 6px;
+}
+.document-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.document-compare > div,
+.document-compare > section {
+  min-width: 0;
+}
+.document-compare h3 {
+  font-size: 11px;
+  font-weight: 500;
+}
+.document-compare pre {
+  overflow: auto;
+  max-height: 180px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.document-compare mark {
+  color: inherit;
+}
+.document-compare .document-removed {
+  background: #bd655e30;
+}
+.document-compare .document-added {
+  background: #84b76a30;
+}
+.document-word-export {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.document-word-export .document-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.document-error {
+  color: #d6a69a;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.document-path {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  margin-top: 12px;
+}
+.document-path input {
+  width: 100%;
+  background: #ffffff04;
+  border: 1px solid #ffffff18;
+  color: inherit;
+  border-radius: 7px;
+  padding: 9px;
+}
+@media (max-width: 520px) {
+  .document-compare {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-dialog.display-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 16px;
+  }
+}

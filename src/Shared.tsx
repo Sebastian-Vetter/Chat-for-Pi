@@ -899,7 +899,17 @@ export function RemoteSharedView({
         <div ref={contentRef} className="conversation-content">
           <section className="transcript" aria-label="Shared messages">
             {snapshot?.messages.map((message, index) => (
-              <MessageView key={index} message={message} remoteContent />
+              <MessageView
+                key={index}
+                message={message}
+                remoteContent
+                fileTarget={{
+                  id,
+                  remote: true,
+                  shared: true,
+                  writable: snapshot.role === 'writer',
+                }}
+              />
             ))}
           </section>
         </div>

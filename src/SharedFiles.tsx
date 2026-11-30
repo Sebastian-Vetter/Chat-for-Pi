@@ -6,12 +6,12 @@ import {
   Folder,
   Plus,
   RefreshCw,
-  Save,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { api } from './api';
+import { documentRequest, decodeDocument, type DocumentFile } from './document-files';
+import DocumentEditor from './DocumentEditor';
 
 export type FileTarget = { id: string; remote: boolean };
 export function sharedRequest<T>(
@@ -19,23 +19,14 @@ export function sharedRequest<T>(
   operation: string,
   data: Record<string, unknown> = {},
 ) {
-  return api<T>(
-    target.remote ? `/shared/joined/${target.id}/rpc` : `/shared/sessions/${target.id}/files`,
-    {
-      method: 'POST',
-      body: JSON.stringify(target.remote ? { operation, data } : { operation, ...data }),
-    },
-  );
+  return documentRequest<T>({ ...target, shared: true }, operation, data);
 }
 interface Entry {
   name: string;
   directory: boolean;
   size: number;
 }
-interface FileData {
-  data: string;
-  hash: string | null;
-}
+type FileData = DocumentFile;
 function bytes(data: string) {
   return Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
 }
@@ -74,29 +65,24 @@ function Editor({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [original, setOriginal] = useState(value);
-  const decoded = (() => {
-    try {
-      if (value.data.length > 1400000) return null;
-      const text = new TextDecoder('utf8', { fatal: true }).decode(bytes(value.data));
-      return text.includes('\0') ? null : text;
-    } catch {
-      return null;
-    }
-  })();
-  const [text, setText] = useState(decoded ?? '');
-  const [savedText, setSavedText] = useState(decoded ?? '');
+  const decoded = decodeDocument(value.data);
+  const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
   function dismiss() {
-    if (text === savedText || window.confirm('Discard unsaved file changes?')) close();
+    if (
+      !dirty ||
+      window.confirm('Close without saving? Your draft stays in this browser tab until reload.')
+    )
+      close();
   }
   return (
     <dialog
       ref={dialog}
-      className="workspace-dialog shared-editor"
+      className="workspace-dialog shared-editor display-dialog"
       aria-label={`Shared file ${path}`}
       onCancel={(event) => {
         event.preventDefault();
@@ -109,15 +95,24 @@ function Editor({
           <X size={16} />
         </button>
       </div>
-      {decoded === null ? (
-        <p>Binary or large file. Download to view it locally (8 MiB maximum).</p>
+      {decoded === undefined ? (
+        <p>
+          Binary or large file. Download to view it locally (8 MiB maximum; text editing up to 200
+          KB).
+        </p>
       ) : (
-        <textarea
-          aria-label="Shared file content"
-          value={text}
-          readOnly={!writable}
-          onChange={(event) => setText(event.target.value)}
-          spellCheck={false}
+        <DocumentEditor
+          target={{ ...target, shared: true }}
+          path={path}
+          initial={value}
+          writable={writable}
+          markdown={/\.(?:md|markdown|mdown)$/i.test(path)}
+          label="Shared file content"
+          dirtyChanged={setDirty}
+          saved={(_path, file) => {
+            setOriginal(file);
+            changed();
+          }}
         />
       )}
       {error && <p role="alert">{error}</p>}
@@ -126,38 +121,10 @@ function Editor({
           <Download size={14} />
           Download
         </button>
-        {writable && decoded !== null && (
-          <button
-            className="secondary-button"
-            disabled={saving || (original.hash !== null && text === savedText)}
-            onClick={async () => {
-              setSaving(true);
-              try {
-                const data = await base64(new Blob([text]));
-                const result = await sharedRequest<{ hash: string }>(target, 'write', {
-                  path,
-                  data,
-                  hash: original.hash,
-                });
-                setOriginal({ data, hash: result.hash });
-                setSavedText(text);
-                setError('');
-                changed();
-              } catch (error) {
-                setError(String(error));
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            <Save size={14} />
-            Save file
-          </button>
-        )}
         {writable && original.hash !== null && (
           <button
             className="secondary-button"
-            disabled={saving}
+            disabled={saving || dirty}
             onClick={async () => {
               if (!window.confirm(`Delete ${path} from the shared project?`)) return;
               setSaving(true);

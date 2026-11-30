@@ -15,6 +15,8 @@ import { SharedService } from './shared.js';
 import { SharedNetwork } from './shared-network.js';
 import { sharedRoutes } from './shared-routes.js';
 import { EndpointGateway, endpointConfig } from './endpoint.js';
+import { SharedFiles } from './shared-files.js';
+import { privateDocumentWrite } from './document-files.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -96,6 +98,22 @@ app.get('/api/config', async (_req, res) => {
     models,
     usageProviders: USAGE_PROVIDERS.filter((provider) => runtime.isUsingOAuth(provider)),
   });
+});
+app.get('/api/connections', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ...agents.connections.read(), sessions: agents.connectionTools() });
+});
+app.patch('/api/connections', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    if (!req.body || Object.keys(req.body).sort().join(',') !== 'mcpServers,revision')
+      throw new Error('Send revision and mcpServers only');
+    const value = agents.connections.update(req.body.revision, req.body.mcpServers);
+    await agents.refreshConnections();
+    res.json(value);
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
 });
 app.get('/api/endpoint', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -212,6 +230,21 @@ app.param('id', (_req, res, next, id) => {
   next();
 });
 app.get('/api/chats/:id', (req, res) => res.json(agents.snapshot(store.get(req.params.id)!)));
+app.post('/api/chats/:id/files', async (req, res) => {
+  try {
+    const files = new SharedFiles(store.get(req.params.id)!.cwd);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.body?.operation === 'write') {
+      res.json(await privateDocumentWrite(files, req.body));
+      return;
+    }
+    if (req.body?.operation !== 'read' || typeof req.body.path !== 'string')
+      throw new Error('Choose read or write and a file path');
+    res.json(files.read(req.body.path));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
 app.get('/api/chats/:id/instructions', (req, res) =>
   res.json(agents.instructions(store.get(req.params.id)!)),
 );
@@ -365,7 +398,7 @@ app.delete('/api/chats/:id', async (req, res) => {
     res.status(409).json({ error: 'Stop this chat and its tests before deleting it' });
     return;
   }
-  agents.dispose(id);
+  await agents.dispose(id);
   await rm(join(dataDir, 'sessions', id), { recursive: true, force: true });
   agents.activity.delete(id);
   agents.queues.delete(id);

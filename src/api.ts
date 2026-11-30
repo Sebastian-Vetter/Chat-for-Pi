@@ -1,3 +1,5 @@
+import type { DisplayArtifact } from './artifact-types';
+
 export interface Chat {
   shared?: boolean;
   archived?: boolean;
@@ -18,6 +20,7 @@ export interface Message {
   text: string;
   toolName?: string;
   isError?: boolean;
+  artifact?: DisplayArtifact;
 }
 export interface ActivityEvent {
   id: string;
