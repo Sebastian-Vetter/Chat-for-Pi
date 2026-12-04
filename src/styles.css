@@ -217,29 +217,80 @@ a {
   gap: 10px;
   min-width: 0;
   padding: 11px;
-  width: 100%;
+  flex: 1;
   text-align: left;
   font-size: 12px;
   color: inherit;
 }
 .chat-select > svg {
   opacity: 0.7;
+  flex-shrink: 0;
 }
 .chat-select > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.chat-item-actions {
-  display: none;
-  position: absolute;
-  right: 3px;
-  background: #1c1f1f;
-  border-radius: 5px;
+.chat-actions-trigger {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin-right: 4px;
+  opacity: 0;
 }
-.chat-item:hover .chat-item-actions,
-.chat-item:focus-within .chat-item-actions {
+.chat-item:hover .chat-actions-trigger,
+.chat-item:focus-within .chat-actions-trigger,
+.chat-actions-trigger[aria-expanded='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.chat-actions-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 188px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid #ffffff1a;
+  border-radius: 10px;
+  background: #1b201d;
+  color: #b7c0b3;
+  box-shadow: 0 8px 26px #00000055;
+}
+.chat-actions-menu button {
   display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 12px;
+}
+.chat-actions-menu button:hover,
+.chat-actions-menu button:focus-visible {
+  background: #ffffff09;
+  color: #e0e7dc;
+}
+.chat-actions-menu .danger {
+  color: #c79e95;
+  border-top: 1px solid #ffffff0d;
+  margin-top: 4px;
+}
+@media (hover: none), (pointer: coarse) {
+  .chat-actions-trigger {
+    opacity: 1;
+    pointer-events: auto;
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+  .chat-actions-menu button {
+    min-height: 44px;
+  }
 }
 .empty-history {
   padding: 13px 11px;
@@ -1016,10 +1067,15 @@ a {
   .message-actions {
     opacity: 1;
   }
-  .chat-item-actions {
-    display: flex;
-    position: static;
-    background: none;
+  .chat-actions-trigger {
+    opacity: 1;
+    pointer-events: auto;
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+  .chat-actions-menu button {
+    min-height: 44px;
   }
   .chat-select {
     padding-right: 0;

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { LimitRecovery } from './limit-recovery.js';
 import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 export interface QueuedPrompt {
@@ -13,6 +14,7 @@ interface QueueState {
   items: QueuedPrompt[];
   paused: boolean;
   inflight?: QueuedPrompt;
+  recovery?: LimitRecovery;
 }
 export class PromptQueues {
   private states = new Map<string, QueueState>();
@@ -25,7 +27,7 @@ export class PromptQueues {
       const state: QueueState = existsSync(path)
         ? JSON.parse(readFileSync(path, 'utf8'))
         : { items: [], paused: false };
-      if (state.inflight) state.items.unshift(state.inflight);
+      if (state.inflight && !state.recovery) state.items.unshift(state.inflight);
       state.inflight = undefined;
       if (state.items.length) state.paused = true;
       this.states.set(id, state);
@@ -57,6 +59,10 @@ export class PromptQueues {
     state.inflight = prompt;
     this.save(id);
     return prompt;
+  }
+  recovery(id: string, recovery?: LimitRecovery) {
+    this.state(id).recovery = recovery;
+    this.save(id);
   }
   complete(id: string) {
     this.state(id).inflight = undefined;

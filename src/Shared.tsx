@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Circle, Copy, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
-import { api, type Chat, type Message } from './api';
+import { api, type Chat, type Message, type LimitRecovery as Recovery } from './api';
+import LimitRecovery from './LimitRecovery';
+import PromptAttachments, {
+  AttachFilesButton,
+  useFileDrop,
+  usePromptFiles,
+} from './PromptAttachments';
+import { clearPromptFiles, promptWithFiles, uploadPromptFiles } from './prompt-files';
 import SharedFiles, { sharedRequest } from './SharedFiles';
 import MessageView from './MessageView';
 import NetworkTopology, { type NetworkPeer, type LocalProject } from './NetworkTopology';
@@ -761,6 +768,7 @@ interface RemoteSnapshot {
   messages: Message[];
   queue: { id: string; text: string }[];
   queuePaused: boolean;
+  limitRecovery?: Recovery;
   queuesEnabled: boolean;
   busy: boolean;
   error?: string;
@@ -785,6 +793,10 @@ export function RemoteSharedView({
   const typing = useSharedTyping(id, true, snapshot?.role === 'writer');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const submitting = useRef(false);
+  const attachmentContext = `remote:${id}`;
+  const attachments = usePromptFiles(attachmentContext);
+  const fileDrop = useFileDrop(attachmentContext, sending || snapshot?.role !== 'writer', setError);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (input.current) {
@@ -828,7 +840,7 @@ export function RemoteSharedView({
     };
   }, [id, version]);
   async function send() {
-    if (!draft.trim() || sending || snapshot?.role !== 'writer') return;
+    if (!draft.trim() || submitting.current || snapshot?.role !== 'writer') return;
     if (snapshot.busy && !snapshot.queuesEnabled) {
       setError(
         'Prompt queues are disabled. Wait for the current response to finish; your draft is kept.',
@@ -836,15 +848,31 @@ export function RemoteSharedView({
       return;
     }
     typing.stop();
-    const submitted = draft;
+    const submitted = draft,
+      files = [...attachments];
+    submitting.current = true;
     setSending(true);
     try {
-      await sharedRequest({ id, remote: true }, 'message', { text: submitted });
+      const submittedText = promptWithFiles(submitted, files);
+      await uploadPromptFiles(attachmentContext, files, {
+        id,
+        remote: true,
+        shared: true,
+        writable: true,
+      });
+      await sharedRequest({ id, remote: true }, 'message', {
+        text: submittedText,
+      });
+      clearPromptFiles(
+        attachmentContext,
+        files.map((file) => file.id),
+      );
       setDraft((current) => (current === submitted ? '' : current));
       setVersion((value) => value + 1);
     } catch (error) {
       setError(String(error));
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   }
@@ -921,7 +949,15 @@ export function RemoteSharedView({
           </button>
         </div>
       )}
-      <div className="composer-area shared-remote-footer">
+      <div
+        className={`composer-area shared-remote-footer ${fileDrop.dragging ? 'composer-file-drop' : ''}`}
+        {...fileDrop.handlers}
+      >
+        <PromptAttachments contextKey={attachmentContext} disabled={sending} />
+        {fileDrop.dragging && (
+          <p className="file-drop-hint">Drop files to attach · upload only when you send</p>
+        )}
+        <LimitRecovery recovery={snapshot?.limitRecovery} />
         <TypingIndicator people={snapshot?.typing ?? []} self={identityId} />
         {error && (
           <p className="shared-error" role="alert" tabIndex={0}>
@@ -961,6 +997,11 @@ export function RemoteSharedView({
               placeholder="Write to the shared project…"
             />
             <div className="composer-toolbar">
+              <AttachFilesButton
+                contextKey={attachmentContext}
+                disabled={sending}
+                error={setError}
+              />
               <span className="shared-composer-hint">
                 {snapshot.busy
                   ? snapshot.queuesEnabled

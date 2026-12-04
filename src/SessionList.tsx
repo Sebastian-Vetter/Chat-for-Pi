@@ -5,13 +5,14 @@ import {
   ChevronDown,
   LoaderCircle,
   MessageSquare,
-  MoreHorizontal,
+  Pencil,
   Search,
   Trash2,
   Pin,
   Folder,
 } from 'lucide-react';
 import type { Chat } from './api';
+import SessionActions from './SessionActions';
 
 const VISIBILITY_KEY = 'pi-chat-sessions-hidden';
 
@@ -171,43 +172,46 @@ export default function SessionList({
                     )}
                     <span>{chat.title}</span>
                   </button>
-                  <div className="chat-item-actions">
-                    <button
-                      className="icon-button"
-                      aria-label={`${chat.pinned ? 'Unpin' : 'Pin'} ${chat.title}`}
-                      onClick={() => pin(chat)}
-                    >
-                      <Pin size={13} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`Move ${chat.title} to folder`}
-                      onClick={() => folder(chat)}
-                    >
-                      <Folder size={13} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`${chat.archived ? 'Restore' : 'Archive'} ${chat.title}`}
-                      onClick={() => void archive(chat)}
-                    >
-                      {chat.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`Rename ${chat.title}`}
-                      onClick={() => void rename(chat)}
-                    >
-                      <MoreHorizontal size={14} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`Delete ${chat.title}`}
-                      onClick={() => void remove(chat)}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
+                  <SessionActions
+                    title={chat.title}
+                    actions={[
+                      {
+                        label: chat.pinned ? 'Unpin' : 'Pin',
+                        name: `${chat.pinned ? 'Unpin' : 'Pin'} ${chat.title}`,
+                        icon: <Pin size={14} aria-hidden="true" />,
+                        run: () => pin(chat),
+                      },
+                      {
+                        label: 'Move to folder',
+                        name: `Move ${chat.title} to folder`,
+                        icon: <Folder size={14} aria-hidden="true" />,
+                        run: () => folder(chat),
+                      },
+                      {
+                        label: 'Rename',
+                        name: `Rename ${chat.title}`,
+                        icon: <Pencil size={14} aria-hidden="true" />,
+                        run: () => void rename(chat),
+                      },
+                      {
+                        label: chat.archived ? 'Restore' : 'Archive',
+                        name: `${chat.archived ? 'Restore' : 'Archive'} ${chat.title}`,
+                        icon: chat.archived ? (
+                          <ArchiveRestore size={14} aria-hidden="true" />
+                        ) : (
+                          <Archive size={14} aria-hidden="true" />
+                        ),
+                        run: () => void archive(chat),
+                      },
+                      {
+                        label: 'Delete',
+                        name: `Delete ${chat.title}`,
+                        icon: <Trash2 size={14} aria-hidden="true" />,
+                        danger: true,
+                        run: () => void remove(chat),
+                      },
+                    ]}
+                  />
                 </div>
               </Fragment>
             ))

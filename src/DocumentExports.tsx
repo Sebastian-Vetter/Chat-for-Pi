@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export default function WordExport({
+export default function DocumentExports({
   text,
   markdown,
   path,
@@ -9,25 +9,39 @@ export default function WordExport({
   markdown: boolean;
   path: string;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'word' | 'pdf'>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const pending = useRef(false),
     alive = useRef(true);
+  const printing = useRef<AbortController | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      printing.current?.abort();
     };
   }, []);
-  async function download() {
+  async function download(format: 'word' | 'pdf') {
     if (pending.current) return;
     const captured = { text, markdown, path };
     pending.current = true;
-    setBusy(true);
+    setBusy(format);
     setError('');
     setNotice('');
     try {
+      if (format === 'pdf') {
+        const { printDocument } = await import('./print-document');
+        if (!alive.current) return;
+        const controller = new AbortController();
+        printing.current = controller;
+        await printDocument(captured.text, captured.markdown, captured.path, controller.signal);
+        if (alive.current)
+          setNotice(
+            'Print requested. Choose Save as PDF in the browser dialog; no PDF save is confirmed. Workspace unchanged.',
+          );
+        return;
+      }
       // Keep conversion dependencies out of startup; this module performs no network/file reads.
       const { exportWord, wordFilename } = await import('./word-export');
       if (!alive.current) return;
@@ -47,18 +61,26 @@ export default function WordExport({
       if (alive.current) setError(String(error));
     } finally {
       pending.current = false;
-      if (alive.current) setBusy(false);
+      if (alive.current) setBusy(undefined);
     }
   }
   return (
-    <div className="document-word-export">
+    <div className="document-exports">
       <button
         className="secondary-button"
-        disabled={busy}
-        aria-busy={busy}
-        onClick={() => void download()}
+        disabled={!!busy}
+        aria-busy={busy === 'word'}
+        onClick={() => void download('word')}
       >
-        {busy ? 'Exporting Word…' : 'Export Word (.docx)'}
+        {busy === 'word' ? 'Exporting Word…' : 'Export Word (.docx)'}
+      </button>
+      <button
+        className="secondary-button"
+        disabled={!!busy}
+        aria-busy={busy === 'pdf'}
+        onClick={() => void download('pdf')}
+      >
+        {busy === 'pdf' ? 'Preparing print…' : 'Print / Save as PDF'}
       </button>
       <span className="document-hint" aria-live="polite">
         {notice}

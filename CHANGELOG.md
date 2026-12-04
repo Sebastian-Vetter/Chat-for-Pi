@@ -4,6 +4,150 @@ All notable changes to Chat for Pi are recorded here. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-11-30
+
+### Changed
+
+- Place the sidebar Files manager directly below AGENTS.md and make it available for ordinary workspace conversations as well as shared projects. Prompt uploads are browsable in their existing `uploads/` folders; no files are moved or duplicated and draft/drop-only attachments remain unsaved until Send.
+- Reuse the existing scoped file browser, text editor, PDF viewer, Word conversion and download controls for private workspaces. Add rooted private directory listing and confirmed hash-checked deletion serialized with SDK file mutations; retain create-only uploads, size/count bounds, traversal/symlink rejection and shared membership permissions.
+- Refresh the matching file list immediately after successful tab-local upload/save/delete operations, while keeping bounded polling for external changes. Keep file storage in the conversation workspace independent of conversation-history deletion.
+
+### Tests
+
+- Verify desktop/mobile placement and prompt-upload browsing below AGENTS.md, exact uploaded contents, private file editing/deletion and immediate list refresh with polling clocks paused. Cover rooted listing, missing/stale delete hashes, queued mutation conflicts and unchanged shared Reader/Writer document workflows without provider calls.
+
+## [1.13.0] - 2026-11-30
+
+### Added
+
+- Stage up to five files (8 MiB each) by dropping them on the composer or using the paperclip file picker, then send a regular prompt with their workspace-relative paths. Selection/drop alone does not upload, create a chat or call a provider. Expose removable chips and reviewable destination paths with keyboard access and bounded, scrollable touch layouts.
+- Upload sequential, create-only copies to unique `uploads/` paths before submitting the prompt in existing/new private chats and owned/joined shared Writer chats. Reuse scoped membership/file APIs and ordinary prompt queues/approvals; Readers cannot upload or submit prompts. This is file-tool context, not a native provider attachment API; format support depends on Pi's tools.
+- Retain per-conversation attachments in bounded browser-tab memory (10 conversations / 64 MiB total) with close/reload warnings. Preserve drafts and confirmed upload status after partial failures; manually resending does not repeat confirmed writes. Ambiguous uploads block retries until explicit inspection/removal/reattachment. Removing a chip does not delete a workspace copy, and accepted prompts clear only their own attachments while retaining newer typing.
+
+### Changed
+
+- Keep standalone destination-confirmed workspace uploads available under a separate upload-arrow button. Reject slash commands with attachments in regular chats; keep existing no-attachment commands unchanged.
+- Remove image generation from the planned scope; no image-provider integration or generation calls are included.
+
+### Tests
+
+- Verify filename/path and size/count bounds, conversation isolation and draft migration, desktop/mobile drag/drop and file selection, exact uploaded bytes and prompt paths, first-prompt uploads in new chats, failed prompts without duplicate uploads, ambiguous-network fail-closed behavior, newer text retention and shared Writer/Reader/revocation handling without provider calls.
+
+## [1.12.2] - 2026-11-30
+
+### Changed
+
+- Replace the five-icon hover toolbar in chat rows with one compact three-dot menu in a permanently reserved column. Keep row heights and title widths unchanged on hover/open, retain a quiet desktop appearance and provide always-visible 44 px touch/small-screen targets.
+- Show labeled Pin/Unpin, Move to folder, Rename, Archive/Restore and separated Delete actions in a native top-layer popover, without clipping inside the scrollable sidebar. Keep the menu within viewport bounds and reposition on resize/scroll; preserve existing action handlers and confirmations.
+
+### Accessibility and tests
+
+- Support Enter/Space and arrow-key opening, Arrow/Home/End menu navigation, Escape focus return, Tab dismissal and native outside-click/single-popover behavior. Focus navigation does not scroll or shift chat rows; menu overflow scrolls locally. Respect existing Reduce Motion preferences without adding animations.
+- Measure row/title geometry before hover, while open and after closing on desktop/mobile, with long titles and real touch input. Test keyboard controls, viewport bounds, rename/delete confirmation and existing pin/folder/archive/restore workflows.
+
+## [1.12.1] - 2026-11-30
+
+### Fixed
+
+- Bind delayed usage-limit continuation to the original conversation history fingerprint and session-file identity. Recheck before consuming the timer and after asynchronous session loading; missing, changed or replaced history cancels continuation and leaves the queue paused. A failure without usable history starts recovery paused; older saved timers lacking a checkpoint fail closed instead of starting in an empty context.
+- Pause recovery when a conversation is archived, including archived waits restored at startup and limits reached by already-running archived work. Retain the original due time, require an explicit enable after restoring the chat and reject queue resume while archived.
+
+### Tests
+
+- Verify archive/restore across restart, unchanged persisted SDK history, missing/changed in-memory or file-backed history, replaced session paths, legacy timers and history changes during asynchronous loading. Use generated local session fixtures, stub provider execution and simulated clocks. Recovery fingerprints and session paths remain private metadata, not transcript copies or shared snapshot fields.
+
+## [1.12.0] - 2026-11-30
+
+### Added
+
+- Persistent five-hour automatic continuation after recognized provider rate/usage-limit failures, with an estimated countdown, due time, pause/enable and cancel controls above the composer. Show shared participants a read-only countdown; hosts manage recovery.
+- Continue using the same conversation context/model rather than replaying the original prompt, ahead of later queued prompts. Ask Pi to inspect prior tool results/workspace state and avoid repeating completed actions. Preserve normal approvals, independent conversations and original shared Writer grant attribution.
+
+### Safety
+
+- Treat five hours as an estimate, not a confirmed allowance reset or exact execution checkpoint. Exclude context overflow, billing/auth and local queue/tool limit errors. Retry a new five-hour window only after another recognized provider limit.
+- Persist minimal recovery metadata; consume it before invoking Pi to avoid crash-driven duplicate continuation. Do not recover the already-failed inflight prompt into the queue when a cooldown exists. Stop/cancel and manual replacement prompts supersede timers; disabling queues pauses recovery and re-enabling requires a separate explicit decision.
+- Recheck shared Writer grants both when the timer expires and after asynchronous session loading; pending approvals block scheduled execution. Expose no grant credentials in snapshots. Preserve scheduled waits across graceful restart, without changing service lifecycle.
+
+### Tests
+
+- Verify detection/countdown bounds, five-hour timing, same-context continuation without original-prompt replay, queue ordering/independence, repeated limits, pause/cancel and queue-policy behavior, restart persistence/consume semantics, shared grant revocation and public metadata filtering. Cover desktop/mobile countdown/reload/controls and joined Reader visibility. Recovery tests use stub sessions and simulated clocks; actual provider reset timing remains unverified.
+
+## [1.11.0] - 2026-11-30
+
+### Added
+
+- Compact paperclip upload control in regular chat composers. Explicitly select one file up to 8 MiB, review its workspace-relative destination and confirm creation; preserve prompt drafts and offer existing text/image/PDF previews and Word import afterward. Starting from a new conversation creates an empty chat in the selected workspace without a provider request.
+- Upload arbitrary binary/empty files through a separate create-only operation, preserving existing text-write validation. Temporary preview shortcuts are not persisted tool artifacts; files remain in the workspace. Existing scoped Shared Files uploads are unchanged.
+
+### Security
+
+- Require canonical bounded base64 and null create-only hashes, with existing canonical-root/symlink checks and Pi per-file mutation queue serialization. Reject overwrites and do not replay uploads automatically. No prompt submission, provider upload, automatic execution or file-card publication. Keep the 12 MiB JSON/proxy allowance scoped to file routes and retain host/origin, authentication and CSP protections.
+
+### Tests
+
+- Verify arbitrary-byte/empty/max-size uploads, invalid data and paths, symlink/overwrite rejection and concurrent SDK file creation. Cover desktop/mobile destination confirmation, unchanged existing files/drafts, DOCX preview conversion, oversized client rejection, empty uploads/new chats without provider prompts and multi-megabyte authenticated-endpoint uploads. No live-provider calls.
+
+## [1.10.1] - 2026-11-30
+
+### Added
+
+- Reuse the local PDF viewer and explicit Word-to-Markdown import under Shared → Files, with the same page/text controls, bounded workers and scoped Reader/Writer permissions as file cards. Refresh the file listing when a converted Markdown copy is saved.
+
+### Fixed
+
+- Keep shared PDF/Word-family files out of the plain-text editor, including invalid PDFs, legacy Word files and macro/template formats. Preserve original-file downloads/deletion independently from imported Markdown copy saves, and block deletion while imported edits are dirty. Role revocation retains loaded text while removing save/delete controls.
+
+### Tests
+
+- Cover Reader and Writer document workflows at desktop/mobile sizes, PDF page navigation/text, explicit Word conversion, no automatic writes, new-copy save targets, unchanged original downloads, dirty-delete protection, role revocation and unsupported-file fallbacks. No provider calls or physical LAN tests.
+
+## [1.10.0] - 2026-11-30
+
+### Added
+
+- Explicit local DOCX file-card import into reviewable Markdown, with body headings, direct emphasis, basic lists/tables and placeholders for unsupported media. Reuse the text editor, volatile drafts, exports and explicit Save as flow to create an independent file; preserve original Word downloads and card hashes. Show the saved Markdown copy path.
+- Allow Readers to convert/view/download received Word content without gaining write access. Keep legacy `.doc`, macro-enabled documents and templates outside the import workflow. Image generation remains planned.
+
+### Security
+
+- Parse archives/XML only in a disposable, timed worker, without uploads, provider calls, relationship/media fetches, native Word execution or main-thread fallback. Preflight bounded ZIP directories/selected expanded sizes, verify local metadata/checksums and reject unsafe/duplicate names, encryption, known active/embedded parts, DTD/entity declarations and XML processing instructions.
+- Bound source/part/total XML sizes, element count/depth, paragraphs, table cells/columns and Markdown output. Initial saves require a new path and existing server-side permissions/hash checks; cancellation and errors leave originals untouched. Preserve endpoint CSP. Content conversion is not an OS sandbox, signature verification or layout-perfect Word round-tripping.
+
+### Tests
+
+- Verify stored/deflated and strict-namespace OOXML, generated Word export reimport, formatting, literal HTML/media handling, ignored external relationships, unchanged input, malformed/forged archives and XML/complexity limits. Cover explicit desktop/mobile conversion, existing-destination rejection, new-file review/save/reopen, unchanged original downloads, unsupported/legacy files, Reader access, worker close/timeout/recovery and authenticated endpoint CSP compatibility. General real-world DOCX fidelity and desktop Word/LibreOffice appearance remain manually unverified.
+
+## [1.9.0] - 2026-11-30
+
+### Added
+
+- Read-only PDF file-card previews with local canvas rendering, page navigation and a selectable, bounded text alternative. Preserve original downloads and existing scoped/hash-checked reads; Readers can view without receiving edit permission. Word import and image generation remain planned.
+- Lazy-load a locally bundled PDF.js renderer and dedicated worker with bundled standard fonts, character maps and licenses. No document uploads, provider calls, workspace writes, native PDF embeds or endpoint CSP relaxation.
+
+### Security
+
+- Do not activate PDF scripts, link actions, forms, XFA or attachments. Allow auxiliary fetches only for exact bundled same-origin fonts/maps, without redirects or Wasm. Limit source files to 8 MiB / 500 pages, canvas area/side, image pixels and streamed text; cancel streams/rendering and terminate workers on close or timeout. Keep invalid PDF extensions out of the text editor. These guards are not an OS sandbox or a hard parser memory guarantee.
+
+### Tests
+
+- Verify signature/dimension/text bounds and text-stream cancellation, desktop/mobile page rendering and navigation, unchanged downloads/source files, inactive script/link fixtures, stale hashes, malformed/over-limit fallbacks, reopen cleanup, Reader access, stalled-worker timeout/recovery and authenticated endpoint CSP compatibility. General real-world PDF fidelity and assistive-technology behavior remain manually unverified.
+
+## [1.8.0] - 2026-11-30
+
+### Added
+
+- Explicit Print / Save as PDF alongside Word export for current Markdown/text, including unsaved drafts and Reader-accessible received documents. Capture text at click time without workspace writes, uploads, draft replacement or changes to saved/card state. Use the browser/OS print dialog; do not claim that a PDF was saved.
+- Local print formatting for headings, tables and wrapped code, with a lazy-loaded renderer and bounded temporary-frame lifecycle. Retain the existing Word export behavior in a shared compact export row.
+
+### Security
+
+- Use the safe Markdown renderer or escaped plain text in a script-disabled sandbox, with a no-resource child CSP and no remote images/fonts. Preserve endpoint CSP, host/origin checks and existing permissions. Bound text/Markdown complexity, reject concurrent retained previews and clean up after print events, initialization errors/cancellation and a retention fallback.
+
+### Tests
+
+- Verify safe print markup, literal text, escaped titles, size/complexity limits, desktop/mobile click-time snapshots, retained typing, error recovery/frame cleanup, Reader access and production endpoint CSP compatibility. Browser tests intercept native print requests; actual OS dialogs, PDF saves, pagination and printers remain manually unverified. Word import, PDF viewing and image generation are still planned.
+
 ## [1.7.0] - 2026-11-30
 
 ### Added

@@ -37,11 +37,16 @@ export interface QueuedPrompt {
   model?: string;
   timestamp: string;
 }
+export interface LimitRecovery {
+  retryAt: string;
+  automatic: boolean;
+}
 export interface Snapshot {
   chat: Chat;
   approvals?: { id: string; tool: string; input: unknown; cwd: string; createdAt: string }[];
   queue?: QueuedPrompt[];
   queuePaused?: boolean;
+  limitRecovery?: LimitRecovery;
   contextUsage?: { tokens: number | null; contextWindow: number; percent: number | null };
   contextStale?: boolean;
   events?: ActivityEvent[];

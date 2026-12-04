@@ -3,6 +3,9 @@ import { Download, FileText, X } from 'lucide-react';
 import DocumentMarkdown from './DocumentMarkdown';
 import DocumentEditor from './DocumentEditor';
 import DocumentProposal from './DocumentProposal';
+import PdfViewer from './PdfViewer';
+import WordImport from './WordImport';
+import { isPdf } from './pdf-policy';
 import { contentDraftId } from './document-state';
 import {
   documentRequest,
@@ -44,6 +47,8 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
   const [preview, setPreview] = useState<{
     text?: string;
     image?: string;
+    pdf?: Uint8Array;
+    word?: Uint8Array;
     download: string;
     file: DocumentFile;
   }>();
@@ -92,13 +97,17 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
       const bytes = Uint8Array.from(atob(result.data), (c) => c.charCodeAt(0));
       if (bytes.length > 8 * 1024 * 1024) throw new Error('File exceeds 8 MiB');
       if (!alive.current) return;
+      const pdfPath = /\.pdf$/i.test(artifact.path);
+      const wordPath = /\.docx$/i.test(artifact.path);
+      const wordFormat = /\.(?:docx?|docm|dotx?|dotm)$/i.test(artifact.path);
+      const pdf = pdfPath && isPdf(bytes) ? bytes : undefined;
       const mime = imageType(artifact.path, bytes);
       const url = URL.createObjectURL(
-        new Blob([bytes], { type: mime ?? 'application/octet-stream' }),
+        new Blob([bytes], { type: pdf ? 'application/pdf' : (mime ?? 'application/octet-stream') }),
       );
       urls.current.push(url);
       let text: string | undefined;
-      if (!mime && bytes.length <= 200000) {
+      if (!wordFormat && !pdfPath && !mime && bytes.length <= 200000) {
         try {
           const decoded = new TextDecoder('utf8', { fatal: true }).decode(bytes);
           if (!decoded.includes('\0')) text = decoded;
@@ -106,7 +115,14 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
           /* Binary files remain download-only. */
         }
       }
-      setPreview({ download: url, image: mime ? url : undefined, text, file: result });
+      setPreview({
+        download: url,
+        image: mime ? url : undefined,
+        pdf,
+        word: wordPath ? bytes : undefined,
+        text,
+        file: result,
+      });
       setOpen(true);
     } catch (error) {
       if (alive.current) setError(String(error));
@@ -166,10 +182,20 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-          {target &&
-          (artifact.kind === 'file'
-            ? preview?.text !== undefined
-            : !artifact.content.includes('\0')) ? (
+          {target && artifact.kind === 'file' && preview?.word ? (
+            <WordImport
+              target={target}
+              path={artifact.path}
+              data={preview.word}
+              sourceHash={artifact.hash}
+              copy={savedCopy}
+              changed={setSavedCopy}
+              dirtyChanged={setDirty}
+            />
+          ) : target &&
+            (artifact.kind === 'file'
+              ? preview?.text !== undefined
+              : !artifact.content.includes('\0')) ? (
             <DocumentEditor
               target={target}
               path={artifact.kind === 'file' ? artifact.path : savedCopy?.path}
@@ -212,6 +238,8 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
                 <pre>
                   <code>{artifact.content}</code>
                 </pre>
+              ) : preview?.pdf ? (
+                <PdfViewer data={preview.pdf} />
               ) : preview?.image ? (
                 <img src={preview.image} alt={artifact.title} />
               ) : preview?.text !== undefined ? (
@@ -222,8 +250,8 @@ export default function DisplayCard({ value, target }: { value: unknown; target?
                 )
               ) : (
                 <p>
-                  This format is download-only. PDF and Word editing are not included in this
-                  preview.
+                  This format is download-only. Legacy Word and arbitrary PDF editing are not
+                  included in this preview.
                 </p>
               )}
             </div>
